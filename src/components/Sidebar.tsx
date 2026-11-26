@@ -89,6 +89,7 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
 
         {/* 中央スクロール可能ナビゲーション（3グループ構成・すべて1行表示） */}
         <nav
+          className="sidebar-nav"
           style={{
             flex: 1,
             overflowY: 'auto',
