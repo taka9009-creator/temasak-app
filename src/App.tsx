@@ -11,6 +11,8 @@ import WorkflowMap from './pages/WorkflowMap';
 import Reports from './pages/Reports';
 import Settings from './pages/Settings';
 import ImplementationDashboard from './pages/ImplementationDashboard';
+import OperationGuide from './pages/OperationGuide';
+import KzReferralListPage from './pages/KzReferralListPage';
 
 import { ProjectProvider } from './context/ProjectContext';
 import { NotificationProvider } from './context/NotificationContext';
@@ -43,9 +45,12 @@ function MainLayout({ isSidebarOpen, setIsSidebarOpen }: { isSidebarOpen: boolea
             {/* 超かんたん統合オールインワン画面（デフォルト） */}
             <Route path="/" element={<AllInOneSalesOS />} />
             <Route path="/classic-dashboard" element={<Dashboard />} />
+            <Route path="/today" element={<Dashboard />} />
             <Route path="/projects/new" element={<ProjectRegistration />} />
             <Route path="/projects" element={<ProjectManagement />} />
+            <Route path="/kz-list" element={<KzReferralListPage />} />
             <Route path="/reports" element={<Reports />} />
+            <Route path="/guide" element={<OperationGuide />} />
             <Route path="/settings" element={<Settings />} />
           </Routes>
         </div>

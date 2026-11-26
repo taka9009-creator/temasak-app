@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
 import ProjectKanban from '../components/ProjectKanban';
 import ProjectDetailsPanel from '../components/ProjectDetailsPanel';
+import type { ProjectDetailTab } from '../components/ProjectDetailsPanel';
 import ProjectCalendar from '../components/ProjectCalendar';
+import KzReferralList, { isKzReferralProject } from '../components/KzReferralList';
 import { useProjects } from '../context/ProjectContext';
-import { KanbanSquare, Archive, CalendarDays, Search, X, RotateCcw, Trash2 } from 'lucide-react';
+import { KanbanSquare, Archive, CalendarDays, Search, X, RotateCcw, Trash2, Send } from 'lucide-react';
 import { useWorkflow } from '../context/WorkflowContext';
 import { SALES_PROGRESS_FLOW, normalizeProgressStage, isBtoBDealerProject } from '../types';
 import type { LostReasonType, Project } from '../types';
@@ -22,9 +24,10 @@ export default function ProjectManagement() {
   } = useProjects();
   const { kanbanColumns } = useWorkflow();
 
-  const [viewMode, setViewMode] = useState<'kanban' | 'archive' | 'calendar'>('kanban');
+  const [viewMode, setViewMode] = useState<'kanban' | 'kz_list' | 'archive' | 'calendar'>('kanban');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
+  const [selectedDetailTab, setSelectedDetailTab] = useState<ProjectDetailTab>('basicInfo');
 
   const handleDeleteProject = (project: Project) => {
     if (!window.confirm(`「${project.clinicName}」をリストから削除しますか？\n（※誤って削除した場合も、リセットボタンから初期42件に戻せます）`)) {
@@ -83,6 +86,7 @@ export default function ProjectManagement() {
 
   const archivedProjects = filteredProjects.filter(p => p.status === '失注');
   const activeProjects = filteredProjects.filter(p => p.status !== '失注');
+  const kzCount = filteredProjects.filter(isKzReferralProject).length;
   const selectedProject = projects.find(p => p.id === selectedProjectId) || null;
 
   const filterByColumn = (p: Project, columnId: string) => {
@@ -117,6 +121,12 @@ export default function ProjectManagement() {
               onClick={() => setViewMode('kanban')}
             >
               <KanbanSquare size={16} /> カンバン ({activeProjects.length})
+            </button>
+            <button
+              style={{ minHeight: '42px', padding: '0.45rem 0.95rem', border: 'none', background: viewMode === 'kz_list' ? '#0e7490' : 'transparent', color: viewMode === 'kz_list' ? 'white' : '#0f766e', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.45rem', fontWeight: 800, fontSize: '0.85rem' }}
+              onClick={() => setViewMode('kz_list')}
+            >
+              <Send size={15} /> 💰 kz送客リスト ({kzCount})
             </button>
             <button
               style={{ minHeight: '42px', padding: '0.45rem 0.95rem', border: 'none', background: viewMode === 'calendar' ? 'var(--primary)' : 'transparent', color: viewMode === 'calendar' ? 'white' : 'var(--text-main)', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.45rem', fontWeight: 700, fontSize: '0.85rem' }}
@@ -318,10 +328,23 @@ export default function ProjectManagement() {
         </div>
       )}
 
+      {viewMode === 'kz_list' && (
+        <KzReferralList
+          projects={filteredProjects}
+          onOpenProject={(p, tab = 'prepStatus') => {
+            setSelectedDetailTab(tab);
+            setSelectedProjectId(p.id);
+          }}
+        />
+      )}
+
       {viewMode === 'calendar' && (
         <ProjectCalendar
           projects={activeProjects}
-          onProjectClick={(p) => setSelectedProjectId(p.id)}
+          onProjectClick={(p) => {
+            setSelectedDetailTab('basicInfo');
+            setSelectedProjectId(p.id);
+          }}
         />
       )}
 
@@ -332,7 +355,10 @@ export default function ProjectManagement() {
           filterByColumn={filterByColumn}
           onDropProject={handleStatusChangeIntercept}
           onRestoreProject={restoreArchivedProject}
-          onProjectClick={(p) => setSelectedProjectId(p.id)}
+          onProjectClick={(p) => {
+            setSelectedDetailTab('basicInfo');
+            setSelectedProjectId(p.id);
+          }}
           actions={actions}
         />
       )}
@@ -345,6 +371,7 @@ export default function ProjectManagement() {
           onCompleteAction={handleCompleteAction}
           onPostponeAction={postponeAction}
           onUpdateProject={updateProject}
+          initialTab={selectedDetailTab}
         />
       )}
 

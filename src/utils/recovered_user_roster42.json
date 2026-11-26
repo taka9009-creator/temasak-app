@@ -1,6 +1,85 @@
 {
   "projects": [
     {
+      "id": "roster-derrick-dental",
+      "clinicName": "デリック歯科【医療法人社団博和会】【スリーデンタル】",
+      "clinicType": "歯科",
+      "address": "北海道札幌市中央区南2条西3丁目13-4",
+      "phone": "011-200-8800",
+      "email": "info@derrick-dental.jp",
+      "contactPerson": "執行 勇気",
+      "contactTitle": "理事長 / 院長",
+      "memo": "【パートナー紹介：株式会社スリーデンタル】ルートA｜通常導入（補助金なし）直接受注 | 仕様確定（スタンドタイプ/ホワイト/釣銭機ダークグレー） | 受注済(2026-10-15)",
+      "source": "パートナー紹介（スリーデンタル）",
+      "sourceDetail": "株式会社スリーデンタル 工藤様ご紹介案件",
+      "receivedAt": "2026-09-15",
+      "salesRep": "松浦 貴文",
+      "product": "テマサックPro スタンドタイプ",
+      "quantity": 1,
+      "status": "受注",
+      "priority": "高",
+      "lastActivityAt": "2026-10-15",
+      "ballHolder": "松浦 貴文",
+      "isImplementationProject": true,
+      "probability": "A",
+      "orderDate": "2026-10-15",
+      "demoDate": "2026-10-02",
+      "demoType": "訪問デモ",
+      "estimateSentDate": "2026-10-05",
+      "clinicPoints": 25,
+      "aiSummary": "【北海道札幌市中央区 / 歯科】スリーデンタル様ご紹介。ルートA（通常導入・補助金なし）にて直接受注確定。機器仕様（テマサックProスタンドタイプ/白/釣銭機ダークグレー）確定済。",
+      "aiRecommendation": "ルートAでの直接受注案件です。ジャックスキャッシュレス決済の手続き回収および設置工事日程の調整を進めてください。",
+      "activities": [
+        {
+          "id": "act-derrick-won-1",
+          "projectId": "roster-derrick-dental",
+          "date": "2026-10-15",
+          "type": "🎉 通常導入（補助金なし）ご契約 ➔【受注】",
+          "content": "【受注確定】ルートA（通常導入・補助金なし）にて直接ご契約締結。機器仕様：テマサックPro スタンドタイプ（正面・側面ホワイト／釣銭機ダークグレー）にて手配確定。",
+          "points": 10
+        },
+        {
+          "id": "act-derrick-est-1",
+          "projectId": "roster-derrick-dental",
+          "date": "2026-10-05",
+          "type": "見積書送付済 (+3p)",
+          "content": "通常導入用のお見積書（テマサックPro スタンドタイプ）を送付完了。",
+          "points": 3
+        },
+        {
+          "id": "act-derrick-demo-1",
+          "projectId": "roster-derrick-dental",
+          "date": "2026-10-02",
+          "type": "訪問デモ (+5p)",
+          "content": "クリニックへご訪問し、実機デモおよびノーザ（MIC）レセコン連携の確認完了。",
+          "points": 5
+        }
+      ],
+      "pipelineMap": {
+        "department": "歯科",
+        "inquiryType": "パートナー紹介（スリーデンタル）",
+        "deviceType": "テマサックPro スタンドタイプ",
+        "purpose": "受付会計の待ち時間短縮・スタッフ負担軽減",
+        "director": "執行 勇気",
+        "subsidyName": "補助金なし（通常導入）",
+        "introPhase": "PHASE3",
+        "receiptComputer": "ノーザ（MIC）",
+        "bodyColor": "ホワイト",
+        "changeMachineColor": "ダークグレー",
+        "screenColor": "ホワイト",
+        "signageMode": "縦向き",
+        "triggerMethod": "診察券バーコード",
+        "bmposPcOption": "専用ノートPC",
+        "cashlessOptions": ["credit", "jcb_credit", "emoney", "qr"]
+      },
+      "createdAt": "2026-09-15",
+      "updatedAt": "2026-11-24T22:00:00.000Z",
+      "websiteUrl": "https://derrick-dental.jp/",
+      "clinicHours": "午前 9:30〜13:00 / 午後 14:30〜19:00",
+      "closedDays": "日曜・祝日",
+      "reservationSystem": "ノーザ（MIC）"
+    },
+    {
       "id": "roster-5177",
       "clinicName": "おおまがり鈴木内科医院【医療法人社団鈴木内科医院】",
       "clinicType": "内科・消化器内科・循環器内科・呼吸器内科",
@@ -2190,7 +2269,10 @@
         "inquiryType": "新規開業",
         "deviceType": "テマサック (標準モデル)",
         "purpose": "新規開業に伴う会計自動化・省人化",
-        "director": ""
+        "director": "",
+        "subsidyName": "補助金なし（通常導入）",
+        "introPhase": "PHASE3",
+        "scheduleCompleted": true
       },
       "createdAt": "2026-05-11",
       "updatedAt": "2026-11-07T23:50:05.695Z",

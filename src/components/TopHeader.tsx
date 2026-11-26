@@ -1,12 +1,13 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Bell, CheckCircle2, AlertTriangle, Info, Check, Search, User, Menu, Settings, LogOut, Mic } from 'lucide-react';
+import { Bell, CheckCircle2, AlertTriangle, Info, Check, Search, User, Menu, Settings, LogOut, Mic, BookOpen } from 'lucide-react';
 import VoiceActionModal from './VoiceActionModal';
 import { useNotifications } from '../context/NotificationContext';
 import { useProjects } from '../context/ProjectContext';
 import { useAuth } from '../context/AuthContext';
 import { formatDistanceToNow } from 'date-fns';
 import { ja } from 'date-fns/locale';
+import { useIsSmartphone } from '../hooks/useIsSmartphone';
 
 interface TopHeaderProps {
   onMenuClick: () => void;
@@ -14,15 +15,22 @@ interface TopHeaderProps {
 
 export default function TopHeader({ onMenuClick }: TopHeaderProps) {
   const navigate = useNavigate();
+  const isSmartphone = useIsSmartphone();
   const { user, logout } = useAuth();
   const { notifications, unreadCount, markAsRead, markAllAsRead, settings } = useNotifications();
-  const { handleCompleteAction } = useProjects();
+  const { handleCompleteAction, postponeAction } = useProjects();
   const [isOpen, setIsOpen] = useState(false);
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
   const [isVoiceModalOpen, setIsVoiceModalOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<'all' | 'action' | 'info'>('all');
   const dropdownRef = useRef<HTMLDivElement>(null);
   const userMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!isSmartphone && isVoiceModalOpen) {
+      setIsVoiceModalOpen(false);
+    }
+  }, [isSmartphone, isVoiceModalOpen]);
 
   // 外側クリックで閉じる
   useEffect(() => {
@@ -53,21 +61,22 @@ export default function TopHeader({ onMenuClick }: TopHeaderProps) {
   });
 
   return (
-    <header className="top-header" style={{ 
-      height: '60px', 
-      backgroundColor: 'rgba(255, 255, 255, 0.85)',
-      backdropFilter: 'blur(12px)',
-      WebkitBackdropFilter: 'blur(12px)',
-      borderBottom: '1px solid rgba(0,0,0,0.05)', 
-      display: 'flex', 
-      alignItems: 'center', 
-      justifyContent: 'flex-end', 
-      padding: '0 2rem',
-      gap: '1.5rem',
-      position: 'sticky',
-      top: 0,
-      zIndex: 40
-    }}>
+    <>
+      <header className="top-header" style={{ 
+        height: '60px', 
+        backgroundColor: 'rgba(255, 255, 255, 0.85)',
+        backdropFilter: 'blur(12px)',
+        WebkitBackdropFilter: 'blur(12px)',
+        borderBottom: '1px solid rgba(0,0,0,0.05)', 
+        display: 'flex', 
+        alignItems: 'center', 
+        justifyContent: 'flex-end', 
+        padding: '0 2rem',
+        gap: '1.5rem',
+        position: 'sticky',
+        top: 0,
+        zIndex: 40
+      }}>
       
       <button 
         className="mobile-menu-btn" 
@@ -80,37 +89,62 @@ export default function TopHeader({ onMenuClick }: TopHeaderProps) {
       {/* スペーサー */}
       <div style={{ marginRight: 'auto' }} />
 
-      {/* 🎙️ 音声で一瞬作成ボタン */}
+      {/* 📖 操作ガイド・全体の流れ(1枚図)ボタン */}
       <button
-        onClick={() => setIsVoiceModalOpen(true)}
-        className="btn-voice-trigger"
+        onClick={() => navigate('/guide')}
         style={{
           display: 'flex',
           alignItems: 'center',
           gap: '0.4rem',
           padding: '0.45rem 0.9rem',
-          minHeight: '38px',
+          minHeight: isSmartphone ? '44px' : '38px',
           borderRadius: '2rem',
-          border: '1px solid rgba(79, 70, 229, 0.2)',
-          backgroundColor: '#eef2ff',
-          color: 'var(--primary)',
-          fontSize: '0.85rem',
-          fontWeight: 600,
+          border: '1px solid rgba(14, 116, 144, 0.25)',
+          backgroundColor: '#ecfeff',
+          color: '#0e7490',
+          fontSize: '0.84rem',
+          fontWeight: 700,
           cursor: 'pointer',
-          boxShadow: '0 1px 3px rgba(79, 70, 229, 0.1)',
-          transition: 'all 0.2s ease'
+          boxShadow: '0 1px 3px rgba(14, 116, 144, 0.08)',
+          transition: 'all 0.2s ease',
+          whiteSpace: 'nowrap'
         }}
-        title="スマホで喋って一瞬でスケジュール作成"
+        title="操作ガイドと「全体の流れ（1枚図）」を開く"
       >
-        <Mic size={16} color="var(--primary)" />
-        <span className="voice-trigger-text">喋って作成</span>
+        <BookOpen size={16} color="#0e7490" />
+        <span className="guide-label-desktop">📖 操作ガイド・全体図</span>
+        <span className="guide-label-mobile">ガイド</span>
       </button>
 
-      {/* 音声入力モーダル */}
-      <VoiceActionModal 
-        isOpen={isVoiceModalOpen} 
-        onClose={() => setIsVoiceModalOpen(false)} 
-      />
+      {/* 🎙️ スマホ専用：音声で一瞬作成ボタン（PC環境では非稼働） */}
+      {isSmartphone && (
+        <button
+          type="button"
+          onClick={() => setIsVoiceModalOpen(true)}
+          className="btn-voice-trigger"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '0.35rem',
+            padding: '0.45rem 0.85rem',
+            minHeight: '44px',
+            borderRadius: '2rem',
+            border: '1px solid rgba(79, 70, 229, 0.25)',
+            backgroundColor: '#eef2ff',
+            color: 'var(--primary)',
+            fontSize: '0.84rem',
+            fontWeight: 700,
+            cursor: 'pointer',
+            boxShadow: '0 1px 3px rgba(79, 70, 229, 0.12)',
+            transition: 'all 0.2s ease',
+            whiteSpace: 'nowrap'
+          }}
+          title="スマホで喋って作成"
+        >
+          <Mic size={16} color="var(--primary)" />
+          <span className="voice-trigger-text">喋って作成</span>
+        </button>
+      )}
 
       {/* 通知センター */}
       <div style={{ position: 'relative' }} ref={dropdownRef}>
@@ -178,7 +212,7 @@ export default function TopHeader({ onMenuClick }: TopHeaderProps) {
                         {n.message}
                       </div>
                       {n.actionable && !n.isRead && (
-                        <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.5rem' }}>
+                        <div style={{ display: 'flex', gap: '0.45rem', marginTop: '0.5rem', flexWrap: 'wrap' }}>
                           <button 
                             onClick={(e) => { 
                               e.stopPropagation(); 
@@ -188,10 +222,23 @@ export default function TopHeader({ onMenuClick }: TopHeaderProps) {
                               }
                             }}
                             className="btn btn-primary" 
-                            style={{ padding: '0.2rem 0.5rem', fontSize: '0.7rem' }}
+                            style={{ padding: '0.22rem 0.55rem', fontSize: '0.72rem' }}
                           >
-                            完了にする
+                            ✅ 完了にする
                           </button>
+                          {n.actionData?.taskId && (
+                            <button 
+                              onClick={(e) => { 
+                                e.stopPropagation(); 
+                                markAsRead(n.id);
+                                postponeAction(n.actionData!.taskId!, 1);
+                              }}
+                              className="btn btn-outline" 
+                              style={{ padding: '0.22rem 0.55rem', fontSize: '0.72rem' }}
+                            >
+                              📅 明日に延期
+                            </button>
+                          )}
                         </div>
                       )}
                     </div>
@@ -203,15 +250,24 @@ export default function TopHeader({ onMenuClick }: TopHeaderProps) {
               )}
             </div>
             
-            <div style={{ padding: '0.75rem', textAlign: 'center', borderTop: '1px solid var(--border-color)', backgroundColor: '#f8fafc' }}>
+            <div style={{ padding: '0.7rem 0.85rem', borderTop: '1px solid var(--border-color)', backgroundColor: '#f8fafc', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
               <button 
-                style={{ background: 'transparent', border: 'none', color: 'var(--text-muted)', fontSize: '0.75rem', cursor: 'pointer' }}
+                style={{ background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: '0.4rem', color: '#1d4ed8', fontSize: '0.75rem', fontWeight: 700, padding: '0.35rem 0.65rem', cursor: 'pointer' }}
+                onClick={() => {
+                  setIsOpen(false);
+                  navigate('/classic-dashboard');
+                }}
+              >
+                🎯 今日のToDoを開く
+              </button>
+              <button 
+                style={{ background: 'transparent', border: 'none', color: 'var(--text-muted)', fontSize: '0.75rem', fontWeight: 600, cursor: 'pointer' }}
                 onClick={() => {
                   setIsOpen(false);
                   navigate('/settings#notifications');
                 }}
               >
-                通知設定を開く
+                🔔 通知設定を開く
               </button>
             </div>
           </div>
@@ -257,6 +313,27 @@ export default function TopHeader({ onMenuClick }: TopHeaderProps) {
         )}
       </div>
       
-    </header>
+      </header>
+
+      {/* スマホ専用：音声入力モーダル & 親指位置フローティングボタン */}
+      {isSmartphone && (
+        <VoiceActionModal
+          isOpen={isVoiceModalOpen}
+          onClose={() => setIsVoiceModalOpen(false)}
+        />
+      )}
+
+      {isSmartphone && !isVoiceModalOpen && (
+        <button
+          type="button"
+          className="mobile-voice-fab"
+          onClick={() => setIsVoiceModalOpen(true)}
+          aria-label="スマホで喋って作成"
+        >
+          <Mic size={20} />
+          <span>喋って作成</span>
+        </button>
+      )}
+    </>
   );
 }

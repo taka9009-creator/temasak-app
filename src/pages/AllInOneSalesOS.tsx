@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Phone,
   PhoneOff,
@@ -35,7 +36,8 @@ import {
   Trash2,
   Upload,
   AlertTriangle,
-  RefreshCw
+  RefreshCw,
+  BookOpen
 } from 'lucide-react';
 import { addDays, format } from 'date-fns';
 import { useProjects } from '../context/ProjectContext';
@@ -67,7 +69,7 @@ import './AllInOneSalesOS.css';
 type CallFilter = 'all' | 'callback' | 'absent' | 'uncall' | 'talked' | 'interview' | 'won' | 'archived';
 type AreaFilter = 'all' | '北海道' | '宮城県' | '福島県' | '秋田県' | '岩手県';
 type SortMode = 'date_desc' | 'points_desc' | 'points_asc';
-type SegmentViewMode = 'split' | 'clinic_only' | 'btob_only' | 'won_only' | 'archived_only';
+type SegmentViewMode = 'split' | 'clinic_only' | 'kz_only' | 'btob_only' | 'won_only' | 'archived_only';
 
 const DAILY_PT_Goal = 20;
 const LOST_REASONS: LostReasonType[] = ['他社導入', '金銭面', 'その他'];
@@ -81,6 +83,7 @@ interface PointLog {
 }
 
 export default function AllInOneSalesOS() {
+  const navigate = useNavigate();
   const {
     projects,
     actions,
@@ -91,6 +94,7 @@ export default function AllInOneSalesOS() {
     handleCompleteAction,
     handleStatusChange,
     postponeAction,
+    updateAction,
     updateProject,
     deleteProject,
     resetToRoster42
@@ -665,20 +669,41 @@ export default function AllInOneSalesOS() {
     return list;
   };
 
-  // 1. 🏥 クリニック 営業中リスト（受注と失注を除いた純粋な営業進行中クリニックのみ）
+  // 1. 🏥 クリニック 営業中リスト（kz送客・受注・失注を除いた純粋な営業進行中クリニックのみ）
   const clinicFilteredProjects = useMemo(
     () =>
       filteredProjects.filter(p => {
         if (isBtoBDealerProject(p)) return false;
         if (callFilter !== 'won' && callFilter !== 'archived') {
-          if (isWonClinicOrProject(p) || p.status === '失注') return false;
+          if (
+            isWonClinicOrProject(p) ||
+            p.status === '失注' ||
+            normalizeProgressStage(p) === 'kz送客'
+          ) {
+            return false;
+          }
         }
         return true;
       }),
     [filteredProjects, callFilter]
   );
 
-  // 2. 🏢 BtoB ディーラー・パートナー企業リスト（別枠）
+  // 2. 💰 クリニック kz送客（補助金コンサル送客済・採択待ち）リスト（別枠）
+  const kzClinicProjects = useMemo(
+    () =>
+      sortProjectsList(
+        projects.filter(
+          p =>
+            !isBtoBDealerProject(p) &&
+            p.status !== '失注' &&
+            normalizeProgressStage(p) === 'kz送客' &&
+            matchesCommonFilters(p)
+        )
+      ),
+    [projects, areaFilter, selectedMonth, searchQuery, sortMode]
+  );
+
+  // 3. 🏢 BtoB ディーラー・パートナー企業リスト（別枠）
   const btobFilteredProjects = useMemo(
     () => filteredProjects.filter(p => isBtoBDealerProject(p)),
     [filteredProjects]
@@ -1227,7 +1252,8 @@ ${isNewOpen ? '【新規ご開業向けの特別サポート】\nご開業前の
               {/* 件数まとめチップ（ひと目で全体把握） */}
               <div className="sos-hero-chips" style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap', marginTop: '0.45rem' }}>
                 {[
-                  { label: '🏥 営業中', value: projects.filter(p => p.status !== '失注' && !isBtoBDealerProject(p) && normalizeProgressStage(p) !== '受注').length, bg: 'rgba(59,130,246,0.3)', bd: 'rgba(147,197,253,0.55)', mode: 'clinic_only' },
+                  { label: '🏥 営業中', value: projects.filter(p => p.status !== '失注' && !isBtoBDealerProject(p) && normalizeProgressStage(p) !== '受注' && normalizeProgressStage(p) !== 'kz送客').length, bg: 'rgba(59,130,246,0.3)', bd: 'rgba(147,197,253,0.55)', mode: 'clinic_only' },
+                  { label: '💰 kz送客', value: projects.filter(p => p.status !== '失注' && !isBtoBDealerProject(p) && normalizeProgressStage(p) === 'kz送客').length, bg: 'rgba(6,182,212,0.32)', bd: 'rgba(103,232,249,0.6)', mode: 'kz_only' },
                   { label: '🎉 受注', value: projects.filter(p => p.status !== '失注' && !isBtoBDealerProject(p) && normalizeProgressStage(p) === '受注').length, bg: 'rgba(16,185,129,0.3)', bd: 'rgba(110,231,183,0.55)', mode: 'won_only' },
                   { label: '🗄️ 失注', value: kpiStats.clinicArchivedCount, bg: 'rgba(148,163,184,0.3)', bd: 'rgba(203,213,225,0.5)', mode: 'archived_only' },
                   { label: '🏢 BtoB', value: kpiStats.btob.total, bg: 'rgba(129,140,248,0.3)', bd: 'rgba(165,180,252,0.55)', mode: 'btob_only' }
@@ -1255,6 +1281,27 @@ ${isNewOpen ? '【新規ご開業向けの特別サポート】\nご開業前の
                     {chip.label} <span style={{ fontSize: '0.95rem' }}>{chip.value}</span>
                   </button>
                 ))}
+                <button
+                  type="button"
+                  onClick={() => navigate('/guide')}
+                  title="操作ガイドと全体の流れ（1枚図）を表示"
+                  style={{
+                    backgroundColor: 'rgba(254, 243, 199, 0.18)',
+                    color: '#fde68a',
+                    border: '1px solid rgba(253, 230, 138, 0.6)',
+                    borderRadius: '999px',
+                    padding: '0.22rem 0.72rem',
+                    fontSize: '0.78rem',
+                    fontWeight: 800,
+                    cursor: 'pointer',
+                    whiteSpace: 'nowrap',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.3rem'
+                  }}
+                >
+                  <BookOpen size={13} /> 📖 操作ガイド・全体の流れ(1枚図)
+                </button>
               </div>
             </div>
           </div>
@@ -2387,6 +2434,7 @@ ${isNewOpen ? '【新規ご開業向けの特別サポート】\nご開業前の
               {[
                 { id: 'split', label: '📊 全枠まとめ' },
                 { id: 'clinic_only', label: `🏥 営業中 (${clinicFilteredProjects.length})` },
+                { id: 'kz_only', label: `💰 kz送客 (${kzClinicProjects.length})` },
                 { id: 'won_only', label: `🎉 受注 (${wonClinicProjects.length})` },
                 { id: 'archived_only', label: `🗄️ 失注 (${archivedClinicProjects.length})` },
                 { id: 'btob_only', label: `🏢 BtoB (${btobFilteredProjects.length})` }
@@ -2549,7 +2597,7 @@ ${isNewOpen ? '【新規ご開業向けの特別サポート】\nご開業前の
               callFilter !== 'won' &&
               (segmentViewMode === 'split' || segmentViewMode === 'clinic_only'),
             title: '🏥 クリニック 営業中リスト（直販・進行中のみ）',
-            subtitle: '現在アプローチ・商談進行中の医療機関リスト（問合せ ▸ 初動 ▸ デモ ▸ 見積 ▸ 検討 ▸ 後追い ▸ kz送客 ※受注・失注は下部別枠に分離）',
+            subtitle: '現在アプローチ・商談進行中の医療機関リスト（問合せ ▸ 初動 ▸ デモ ▸ 見積 ▸ 検討 ▸ 後追い ※kz送客・受注・失注は下部別枠に分離）',
             badgeLabel: '営業進行中',
             badgeBg: '#1e40af',
             headerBg: 'linear-gradient(135deg, #eff6ff 0%, #f8fafc 100%)',
@@ -2558,6 +2606,23 @@ ${isNewOpen ? '【新規ご開業向けの特別サポート】\nご開業前の
             accentColor: '#1d4ed8',
             unit: '件',
             list: clinicFilteredProjects
+          },
+          {
+            id: 'clinic_kz' as const,
+            visible:
+              callFilter !== 'archived' &&
+              callFilter !== 'won' &&
+              (segmentViewMode === 'split' || segmentViewMode === 'kz_only'),
+            title: '💰 クリニック kz送客リスト【別枠】',
+            subtitle: '補助金コンサルタント（KIZASHI）へ送客済・採択待ちのクリニック一覧（採択・交付決定後に 🎉受注 へ進みます）',
+            badgeLabel: '💰 kz送客別枠',
+            badgeBg: '#0891b2',
+            headerBg: 'linear-gradient(135deg, #ecfeff 0%, #f0fdfa 100%)',
+            containerBg: '#f0fdfa',
+            borderColor: '#22d3ee',
+            accentColor: '#0e7490',
+            unit: '件',
+            list: kzClinicProjects
           },
           {
             id: 'clinic_won' as const,
@@ -2675,6 +2740,28 @@ ${isNewOpen ? '【新規ご開業向けの特別サポート】\nご開業前の
                     {section.subtitle}
                   </div>
                 </div>
+
+                {section.id === 'clinic_kz' && (
+                  <button
+                    type="button"
+                    onClick={() => navigate('/kz-list')}
+                    style={{
+                      backgroundColor: '#0e7490',
+                      color: '#ffffff',
+                      border: 'none',
+                      padding: '0.38rem 0.8rem',
+                      borderRadius: '0.45rem',
+                      fontSize: '0.76rem',
+                      fontWeight: 800,
+                      cursor: 'pointer',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '0.3rem'
+                    }}
+                  >
+                    📋 kz送客専用管理リストを開く ➔
+                  </button>
+                )}
 
                 {section.id === 'btob' && (
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap', fontSize: '0.76rem' }}>
@@ -3320,6 +3407,74 @@ ${isNewOpen ? '【新規ご開業向けの特別サポート】\nご開業前の
                     <div style={{ fontSize: '0.88rem', fontWeight: 800, color: '#0f172a', lineHeight: 1.35 }}>
                       {nextAct ? nextAct.title : 'フォローアップ完了'}
                     </div>
+                    {!isArchived && nextAct && (() => {
+                      const todayStr = format(new Date(), 'yyyy-MM-dd');
+                      const isTodayOrOverdue = !!nextAct.deadline && nextAct.deadline.slice(0, 10) <= todayStr;
+                      return (
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap', marginTop: '0.45rem' }}>
+                          {isTodayOrOverdue ? (
+                            <button
+                              type="button"
+                              onClick={() => navigate('/classic-dashboard')}
+                              title="「🎯 今日のToDo」画面と同期中です（クリックで開く）"
+                              style={{
+                                padding: '0.16rem 0.55rem',
+                                borderRadius: '999px',
+                                border: '1px solid #f59e0b',
+                                backgroundColor: '#fef3c7',
+                                color: '#b45309',
+                                fontSize: '0.7rem',
+                                fontWeight: 800,
+                                cursor: 'pointer'
+                              }}
+                            >
+                              🔥 今日のToDo連動中
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                updateAction(nextAct.id, { deadline: todayStr });
+                                triggerToast(`🔥 「${project.clinicName}」の次にやることを【今日やる (ToDo)】に追加しました！`);
+                              }}
+                              title="期限を今日に変更して「🎯 今日のToDo」画面に追加"
+                              style={{
+                                padding: '0.16rem 0.55rem',
+                                borderRadius: '999px',
+                                border: '1px solid #fbbf24',
+                                backgroundColor: '#fffbeb',
+                                color: '#92400e',
+                                fontSize: '0.7rem',
+                                fontWeight: 800,
+                                cursor: 'pointer'
+                              }}
+                            >
+                              🔥 今日やるへ追加
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              handleCompleteAction(nextAct.id);
+                              triggerToast(`✅ 「${project.clinicName}」の次にやることを完了にしました！`);
+                            }}
+                            title="この「次にやること」を完了にする"
+                            style={{
+                              padding: '0.16rem 0.52rem',
+                              borderRadius: '999px',
+                              border: '1px solid #86efac',
+                              backgroundColor: '#ecfdf5',
+                              color: '#065f46',
+                              fontSize: '0.7rem',
+                              fontWeight: 800,
+                              cursor: 'pointer'
+                            }}
+                          >
+                            ✅ 完了
+                          </button>
+                        </div>
+                      );
+                    })()}
                     {project.aiRecommendation && (
                       <div className="sos-card-ai" style={{ fontSize: '0.75rem', color: '#475569', marginTop: '0.25rem', display: 'flex', alignItems: 'flex-start', gap: '0.25rem' }}>
                         <Sparkles size={13} color="#7c3aed" style={{ flexShrink: 0, marginTop: '2px' }} />

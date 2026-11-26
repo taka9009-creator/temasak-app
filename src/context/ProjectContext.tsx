@@ -68,6 +68,75 @@ function isValidProductionProjectId(id: string | undefined): boolean {
 // 既存データ（ローカル・クラウド）をクリニック枠・最新区分に正規化するヘルパー
 function normalizeLoadedProject(p: Project): Project {
   if (!p) return p;
+
+  // デリック歯科【医療法人社団博和会】【スリーデンタル】: ルートA (通常導入・補助金なし ➔ 直接受注)
+  if (
+    p.id === 'roster-derrick-dental' ||
+    p.clinicName?.includes('デリック') ||
+    p.clinicName?.includes('博和会') ||
+    (p.clinicName?.includes('スリーデンタル') && !p.clinicName?.includes('ディーラー'))
+  ) {
+    const orderDate = p.orderDate || '2026-10-15';
+    const existingActs = Array.isArray(p.activities) ? p.activities : [];
+    const hasOrderAct = existingActs.some(a => a.type?.includes('受注'));
+    const activities = hasOrderAct
+      ? existingActs
+      : [
+          {
+            id: `act-derrick-won-${Date.now()}`,
+            projectId: p.id,
+            date: orderDate,
+            type: '🎉 通常導入（補助金なし）ご契約 ➔【受注】',
+            content: '【受注確定】ルートA（通常導入・補助金なし）にて直接ご契約締結。機器仕様：テマサックPro スタンドタイプ（白/釣銭機ダークグレー）。',
+            points: 10
+          },
+          ...existingActs
+        ];
+
+    return {
+      ...p,
+      clinicName: p.clinicName || 'デリック歯科【医療法人社団博和会】【スリーデンタル】',
+      status: '受注',
+      probability: 'A',
+      priority: '高',
+      orderDate,
+      product: p.product || 'テマサックPro スタンドタイプ',
+      salesRep: p.salesRep || '松浦 貴文',
+      contactPerson: p.contactPerson || '執行 勇気',
+      contactTitle: p.contactTitle || '理事長 / 院長',
+      pipelineMap: {
+        ...(p.pipelineMap || {}),
+        subsidyName: '補助金なし（通常導入）',
+        introPhase: 'PHASE3',
+        department: p.pipelineMap?.department || '歯科',
+        deviceType: p.pipelineMap?.deviceType || 'テマサックPro スタンドタイプ',
+        receiptComputer: p.pipelineMap?.receiptComputer || 'ノーザ（MIC）',
+        director: p.pipelineMap?.director || '執行 勇気'
+      },
+      activities
+    };
+  }
+
+  // 新規開業 南仙台よしだ耳鼻咽喉科クリニック: ルートA (通常導入・補助金なし ➔ 直接受注)
+  if (p.id === 'roster-4812' || p.clinicName?.includes('南仙台よしだ')) {
+    const orderDate = p.orderDate || '2026-10-08';
+    return {
+      ...p,
+      status: '受注',
+      probability: 'A',
+      priority: '高',
+      orderDate,
+      pipelineMap: {
+        ...(p.pipelineMap || {}),
+        subsidyName: '補助金なし（通常導入）',
+        introPhase: 'PHASE3',
+        department: p.pipelineMap?.department || '耳鼻咽喉科',
+        // 現調・本体設置スケジュールは「済」
+        scheduleCompleted: p.pipelineMap?.scheduleCompleted ?? true
+      }
+    };
+  }
+
   if (p.id === 'roster-4990' || p.clinicName?.includes('いまいメディカルサポート')) {
     return {
       ...p,
@@ -166,6 +235,11 @@ interface ProjectContextType {
   deleteProject: (projectId: string) => void;
   renameProjectStatus: (oldStatus: string, newStatus: string) => void;
   postponeAction: (actionId: string, days: number) => void;
+  updateAction: (actionId: string, updates: Partial<NextAction>) => void;
+  upsertProjectNextAction: (
+    projectId: string,
+    payload: { title: string; deadline: string; priority?: ActionPriority; memo?: string }
+  ) => void;
   recordQuickCallResult: (
     projectId: string,
     callOutcome: QuickCallOutcome,
@@ -194,10 +268,20 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed)) {
-          const validOnly = parsed
+          let validOnly = parsed
             .filter((p: Project) => isValidProductionProjectId(p?.id) && !deletedIds.has(p.id))
             .map(normalizeLoadedProject);
-          if (validOnly.length > 0) return validOnly;
+          if (validOnly.length > 0) {
+            // デリック歯科が未反映の場合はシードから補完
+            const hasDerrick = validOnly.some(p => p.clinicName?.includes('デリック') || p.clinicName?.includes('博和会'));
+            if (!hasDerrick) {
+              const derrickSeed = buildRoster42Dataset().projects.find(p => p.clinicName?.includes('デリック') || p.clinicName?.includes('博和会'));
+              if (derrickSeed) {
+                validOnly = [normalizeLoadedProject(derrickSeed), ...validOnly];
+              }
+            }
+            return validOnly;
+          }
         }
       }
     } catch (e) {
@@ -1408,14 +1492,17 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
   };
 
   const postponeAction = async (actionId: string, days: number) => {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
     setActions(prev =>
       prev.map(a => {
         if (a.id === actionId) {
-          const currentDeadline = new Date(a.deadline || new Date());
-          currentDeadline.setDate(currentDeadline.getDate() + days);
-          const yyyy = currentDeadline.getFullYear();
-          const mm = String(currentDeadline.getMonth() + 1).padStart(2, '0');
-          const dd = String(currentDeadline.getDate()).padStart(2, '0');
+          const parsed = a.deadline ? new Date(`${a.deadline}T00:00:00`) : new Date(today);
+          const baseDate = Number.isNaN(parsed.getTime()) || parsed < today ? new Date(today) : parsed;
+          baseDate.setDate(baseDate.getDate() + days);
+          const yyyy = baseDate.getFullYear();
+          const mm = String(baseDate.getMonth() + 1).padStart(2, '0');
+          const dd = String(baseDate.getDate()).padStart(2, '0');
           const updated = { ...a, deadline: `${yyyy}-${mm}-${dd}` };
           saveActionToFirestore(updated);
           return updated;
@@ -1423,6 +1510,67 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
         return a;
       })
     );
+  };
+
+  /**
+   * 既存のアクション（「次にやること」／「今日やること」）をインライン更新する
+   */
+  const updateAction = (actionId: string, updates: Partial<NextAction>) => {
+    setActions(prev =>
+      prev.map(a => {
+        if (a.id !== actionId) return a;
+        const nextStatus = updates.status ?? a.status;
+        const updated: NextAction = {
+          ...a,
+          ...updates,
+          completedAt:
+            nextStatus === '完了' && !a.completedAt
+              ? updates.completedAt || new Date().toISOString()
+              : updates.completedAt ?? a.completedAt
+        };
+        saveActionToFirestore(updated);
+        return updated;
+      })
+    );
+  };
+
+  /**
+   * 指定案件の「次にやること」を作成または最新の未完了アクションへ上書き更新（双方向同期用）
+   */
+  const upsertProjectNextAction = (
+    projectId: string,
+    payload: { title: string; deadline: string; priority?: ActionPriority; memo?: string }
+  ) => {
+    const targetProject = projects.find(p => p.id === projectId);
+    const nowIso = new Date().toISOString();
+    setActions(prev => {
+      const existingIdx = prev.findIndex(a => a.projectId === projectId && a.status === '未完了');
+      if (existingIdx >= 0) {
+        const existing = prev[existingIdx];
+        const updated: NextAction = {
+          ...existing,
+          title: payload.title,
+          deadline: payload.deadline,
+          priority: payload.priority ?? existing.priority ?? '高',
+          memo: payload.memo !== undefined ? payload.memo : existing.memo
+        };
+        saveActionToFirestore(updated);
+        return prev.map((item, idx) => (idx === existingIdx ? updated : item));
+      }
+      const created: NextAction = {
+        id: uuidv4(),
+        projectId,
+        title: payload.title,
+        assignee: targetProject?.salesRep || '松浦 貴文',
+        deadline: payload.deadline,
+        priority: payload.priority || '高',
+        status: '未完了',
+        memo: payload.memo || '',
+        createdAt: nowIso
+      };
+      saveActionToFirestore(created);
+      return [created, ...prev];
+    });
   };
 
   /**
@@ -1484,6 +1632,8 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
       deleteProject,
       renameProjectStatus,
       postponeAction,
+      updateAction,
+      upsertProjectNextAction,
       recordQuickCallResult,
       archiveProjectAsLost,
       restoreArchivedProject,

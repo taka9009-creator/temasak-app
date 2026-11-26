@@ -65,7 +65,8 @@ export default function Settings() {
     return () => window.removeEventListener('hashchange', handleHashChange);
   }, []);
 
-  const { settings: notifSettings, updateSettings } = useNotifications();
+  const { settings: notifSettings, updateSettings, sendTestNotification, unreadCount } = useNotifications();
+  const [notifTestMsg, setNotifTestMsg] = useState<string | null>(null);
   const [aiSettings, setAiSettings] = useState<AISettings>(getAISettings);
   const { rules, toggleRule, deleteRule, addRule, updateRule, resetToEasyOSDefaultRules } = useRules();
   const { projects, applyRuleToMatchingProjects, syncLocalToCloud, isCloudSyncing, resetToRoster42 } = useProjects();
@@ -1109,80 +1110,221 @@ ${(sampleProject.activities || []).map(a => `[${a.date}] ${a.type} - ${a.content
     </div>
   );
 
-  const renderNotificationsTab = () => (
-    <div className="settings-content">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
-        <h2>通知・アラート設定</h2>
-      </div>
-      <p style={{ color: 'var(--text-muted)', marginBottom: '2rem' }}>
-        アプリ内での通知の受け取り方や、外部サービスとの連携通知を設定します。
-      </p>
+  const renderNotificationsTab = () => {
+    const handleToggleBrowserNotif = async () => {
+      const nextVal = !notifSettings.browserNotifications;
+      if (nextVal && typeof window !== 'undefined' && 'Notification' in window) {
+        if (Notification.permission === 'default') {
+          try {
+            const perm = await Notification.requestPermission();
+            if (perm !== 'granted') {
+              setNotifTestMsg('⚠️ ブラウザの通知許可が拒否されているため、PC/スマホ通知はオフのままにしました。');
+              setTimeout(() => setNotifTestMsg(null), 4000);
+              updateSettings({ browserNotifications: false });
+              return;
+            }
+          } catch (e) {}
+        } else if (Notification.permission === 'denied') {
+          setNotifTestMsg('⚠️ ブラウザ設定で通知がブロックされています。ブラウザのサイト権限から許可してください。');
+          setTimeout(() => setNotifTestMsg(null), 4000);
+          return;
+        }
+      }
+      updateSettings({ browserNotifications: nextVal });
+    };
 
-      <div className="card" style={{ marginBottom: '1.5rem' }}>
-        <h3 style={{ fontSize: '1rem', borderBottom: '1px solid var(--border-color)', paddingBottom: '0.75rem', marginBottom: '1rem', marginTop: 0 }}>アプリ内通知</h3>
-
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.75rem 0', borderBottom: '1px solid var(--border-color)' }}>
+    return (
+      <div className="settings-content">
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem', flexWrap: 'wrap', gap: '0.75rem' }}>
           <div>
-            <div style={{ fontWeight: 600 }}>トースト通知を表示する</div>
-            <div style={{ fontSize: '0.875rem', color: 'var(--text-muted)' }}>画面の右下に一時的に表示されるアクション可能な通知です。</div>
+            <h2 style={{ margin: 0 }}>🔔 通知・アラート設定</h2>
+            <p style={{ color: 'var(--text-muted)', margin: '0.35rem 0 0 0', fontSize: '0.88rem' }}>
+              「🎯 今日のToDo」や上部ベルアイコン、トースト通知の発火ルールをシンプルに管理します（自動保存・現在未読: {unreadCount}件）。
+            </p>
           </div>
           <button
-            style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}
-            onClick={() => updateSettings({ showToasts: !notifSettings.showToasts })}
+            type="button"
+            className="btn btn-primary"
+            onClick={() => {
+              sendTestNotification();
+              setNotifTestMsg('✅ テスト通知を送信しました！（右下のトースト・上部ベルアイコンをご確認ください）');
+              setTimeout(() => setNotifTestMsg(null), 3500);
+            }}
+            style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontWeight: 800 }}
           >
-            {notifSettings.showToasts ? <ToggleRight size={32} color="var(--success)" /> : <ToggleLeft size={32} color="var(--text-muted)" />}
+            <Bell size={16} /> 🔔 テスト通知を送信
           </button>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.75rem 0', borderBottom: '1px solid var(--border-color)' }}>
-          <div>
-            <div style={{ fontWeight: 600 }}>未読バッジを表示する</div>
-            <div style={{ fontSize: '0.875rem', color: 'var(--text-muted)' }}>ヘッダーのベルアイコンに未読件数の赤丸を表示します。</div>
+        {notifTestMsg && (
+          <div style={{
+            padding: '0.65rem 1rem',
+            marginBottom: '1rem',
+            borderRadius: '0.55rem',
+            backgroundColor: '#eff6ff',
+            border: '1px solid #93c5fd',
+            color: '#1e3a8a',
+            fontWeight: 700,
+            fontSize: '0.85rem'
+          }}>
+            {notifTestMsg}
           </div>
-          <button
-            style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}
-            onClick={() => updateSettings({ showBadge: !notifSettings.showBadge })}
-          >
-            {notifSettings.showBadge ? <ToggleRight size={32} color="var(--success)" /> : <ToggleLeft size={32} color="var(--text-muted)" />}
-          </button>
+        )}
+
+        {/* カード1：通知の表示方法 */}
+        <div className="card" style={{ marginBottom: '1.25rem' }}>
+          <h3 style={{ fontSize: '1rem', borderBottom: '1px solid var(--border-color)', paddingBottom: '0.75rem', marginBottom: '1rem', marginTop: 0 }}>
+            1. 通知の表示方法
+          </h3>
+
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.75rem 0', borderBottom: '1px solid var(--border-color)', gap: '1rem' }}>
+            <div>
+              <div style={{ fontWeight: 700 }}>トースト通知を表示する</div>
+              <div style={{ fontSize: '0.84rem', color: 'var(--text-muted)' }}>画面右下にアクション可能な通知ポップアップを表示します。</div>
+            </div>
+            <button
+              type="button"
+              style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}
+              onClick={() => updateSettings({ showToasts: !notifSettings.showToasts })}
+            >
+              {notifSettings.showToasts ? <ToggleRight size={34} color="var(--success)" /> : <ToggleLeft size={34} color="var(--text-muted)" />}
+            </button>
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.75rem 0', borderBottom: '1px solid var(--border-color)', gap: '1rem' }}>
+            <div>
+              <div style={{ fontWeight: 700 }}>未読バッジを表示する</div>
+              <div style={{ fontSize: '0.84rem', color: 'var(--text-muted)' }}>上部ベルアイコンと「🎯 今日のToDo」メニューに件数バッジを表示します。</div>
+            </div>
+            <button
+              type="button"
+              style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}
+              onClick={() => updateSettings({ showBadge: !notifSettings.showBadge })}
+            >
+              {notifSettings.showBadge ? <ToggleRight size={34} color="var(--success)" /> : <ToggleLeft size={34} color="var(--text-muted)" />}
+            </button>
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.75rem 0', borderBottom: '1px solid var(--border-color)', gap: '1rem' }}>
+            <div>
+              <div style={{ fontWeight: 700 }}>集中モード（危険アラートのみトースト表示）</div>
+              <div style={{ fontSize: '0.84rem', color: 'var(--text-muted)' }}>トーストを期限超過や放置・設置直前の危険アラートのみに絞ります。</div>
+            </div>
+            <button
+              type="button"
+              style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}
+              onClick={() => updateSettings({ focusMode: !notifSettings.focusMode })}
+            >
+              {notifSettings.focusMode ? <ToggleRight size={34} color="var(--success)" /> : <ToggleLeft size={34} color="var(--text-muted)" />}
+            </button>
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.75rem 0', gap: '1rem' }}>
+            <div>
+              <div style={{ fontWeight: 700 }}>ブラウザ通知（PC / スマホのデスクトップ通知）</div>
+              <div style={{ fontSize: '0.84rem', color: 'var(--text-muted)' }}>ONにするとOSの通知領域にもアラートをお届けします（初回はブラウザの許可が必要です）。</div>
+            </div>
+            <button
+              type="button"
+              style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}
+              onClick={handleToggleBrowserNotif}
+            >
+              {notifSettings.browserNotifications ? <ToggleRight size={34} color="var(--success)" /> : <ToggleLeft size={34} color="var(--text-muted)" />}
+            </button>
+          </div>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.75rem 0' }}>
-          <div>
-            <div style={{ fontWeight: 600 }}>集中モード（危険アラートのみ表示）</div>
-            <div style={{ fontSize: '0.875rem', color: 'var(--text-muted)' }}>右下に出るポップアップ（トースト）を、危険アラートなど重要なものだけに限定します。</div>
+        {/* カード2：自動アラート検知ルール */}
+        <div className="card">
+          <h3 style={{ fontSize: '1rem', borderBottom: '1px solid var(--border-color)', paddingBottom: '0.75rem', marginBottom: '1rem', marginTop: 0 }}>
+            2. 自動アラート検知ルール（「🎯 今日のToDo」・要注意案件とリアルタイム連動）
+          </h3>
+
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.75rem 0', borderBottom: '1px solid var(--border-color)', gap: '1rem' }}>
+            <div>
+              <div style={{ fontWeight: 700 }}>🔴 期限超過の「次にやること(ToDo)」をアラートする</div>
+              <div style={{ fontSize: '0.84rem', color: 'var(--text-muted)' }}>期限を過ぎた未完了タスクを危険アラートとして通知センターへ自動リストアップします。</div>
+            </div>
+            <button
+              type="button"
+              style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}
+              onClick={() => updateSettings({ alertOverdueTodo: !notifSettings.alertOverdueTodo })}
+            >
+              {notifSettings.alertOverdueTodo ? <ToggleRight size={34} color="var(--success)" /> : <ToggleLeft size={34} color="var(--text-muted)" />}
+            </button>
           </div>
-          <button
-            style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}
-            onClick={() => updateSettings({ focusMode: !notifSettings.focusMode })}
-          >
-            {notifSettings.focusMode ? <ToggleRight size={32} color="var(--success)" /> : <ToggleLeft size={32} color="var(--text-muted)" />}
-          </button>
+
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.75rem 0', borderBottom: '1px solid var(--border-color)', gap: '1rem' }}>
+            <div>
+              <div style={{ fontWeight: 700 }}>🟠 本日締切の「次にやること(ToDo)」を通知する</div>
+              <div style={{ fontSize: '0.84rem', color: 'var(--text-muted)' }}>今日が期限の未完了タスクをベル通知へ自動通知し、ワンタップで完了／延期できます。</div>
+            </div>
+            <button
+              type="button"
+              style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}
+              onClick={() => updateSettings({ alertTodayTodo: !notifSettings.alertTodayTodo })}
+            >
+              {notifSettings.alertTodayTodo ? <ToggleRight size={34} color="var(--success)" /> : <ToggleLeft size={34} color="var(--text-muted)" />}
+            </button>
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.75rem 0', borderBottom: '1px solid var(--border-color)', gap: '1rem', flexWrap: 'wrap' }}>
+            <div style={{ flex: 1, minWidth: '240px' }}>
+              <div style={{ fontWeight: 700 }}>⏰ 放置・停滞案件をアラートする</div>
+              <div style={{ fontSize: '0.84rem', color: 'var(--text-muted)' }}>営業中の案件で、最終活動日から指定日数以上動きがない案件を自動検知します。</div>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+              <input
+                type="number"
+                min={1}
+                max={90}
+                className="input-field"
+                style={{ width: '74px', textAlign: 'right' }}
+                value={notifSettings.stalledDaysThreshold ?? 7}
+                onChange={(e) => updateSettings({ stalledDaysThreshold: Math.max(1, Number(e.target.value) || 7) })}
+              />
+              <span style={{ fontSize: '0.85rem', fontWeight: 600 }}>日以上放置</span>
+              <button
+                type="button"
+                style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}
+                onClick={() => updateSettings({ alertStalledProjects: !notifSettings.alertStalledProjects })}
+              >
+                {notifSettings.alertStalledProjects ? <ToggleRight size={34} color="var(--success)" /> : <ToggleLeft size={34} color="var(--text-muted)" />}
+              </button>
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.75rem 0', gap: '1rem', flexWrap: 'wrap' }}>
+            <div style={{ flex: 1, minWidth: '240px' }}>
+              <div style={{ fontWeight: 700 }}>🚨 設置直前の必須ゲート未完を警告する</div>
+              <div style={{ fontSize: '0.84rem', color: 'var(--text-muted)' }}>
+                設置日の指定日数前から、クレカ審査・補助金利用時のKIZASHI報酬（通常導入は対象外）・現調5項目の未完了を警告します。
+              </div>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+              <input
+                type="number"
+                min={0}
+                max={30}
+                className="input-field"
+                style={{ width: '74px', textAlign: 'right' }}
+                value={notifSettings.dangerAlertDaysBeforeInstall ?? 3}
+                onChange={(e) => updateSettings({ dangerAlertDaysBeforeInstall: Math.max(0, Number(e.target.value) || 0) })}
+              />
+              <span style={{ fontSize: '0.85rem', fontWeight: 600 }}>日前から</span>
+              <button
+                type="button"
+                style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}
+                onClick={() => updateSettings({ alertBeforeInstall: !notifSettings.alertBeforeInstall })}
+              >
+                {notifSettings.alertBeforeInstall ? <ToggleRight size={34} color="var(--success)" /> : <ToggleLeft size={34} color="var(--text-muted)" />}
+              </button>
+            </div>
+          </div>
         </div>
       </div>
-
-      <div className="card">
-        <h3 style={{ fontSize: '1rem', borderBottom: '1px solid var(--border-color)', paddingBottom: '0.75rem', marginBottom: '1rem', marginTop: 0 }}>危険アラート設定</h3>
-
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.75rem 0' }}>
-          <div style={{ flex: 1 }}>
-            <div style={{ fontWeight: 600 }}>アラート発火タイミング（設置日の〇日前）</div>
-            <div style={{ fontSize: '0.875rem', color: 'var(--text-muted)' }}>何日前から必須項目の未入力チェックを行うか設定します。</div>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <input
-              type="number"
-              className="input-field"
-              style={{ width: '80px', textAlign: 'right' }}
-              value={notifSettings.dangerAlertDaysBeforeInstall || 3}
-              onChange={(e) => updateSettings({ dangerAlertDaysBeforeInstall: Number(e.target.value) })}
-            />
-            <span>日前</span>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
+    );
+  };
 
   const renderIntegrationsTab = () => (
     <div className="settings-content">

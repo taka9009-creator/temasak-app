@@ -184,6 +184,7 @@ export interface PipelineMap {
   payment1KzFeeStatus?: '未請求' | '請求書発送済' | '支払完了'; // 1回目: ⑦KIZASHI報酬（交付決定時・本体設置前に支払必須）
   payment2TemasakStatus?: '未請求' | '請求書発送済' | '支払完了'; // 2回目: ●テマサック代金＋2年分保守料（本体設置完了時）
   orderSheetCreated?: boolean; // PHASE 3: ●テマサックご注文書作成
+  scheduleCompleted?: boolean; // 現調・本体設置スケジュール 完了（済）
 
   // スムーズな導入スタートに向けた最初の4つのアクション (PDF Page 10: ACT 1〜ACT 4)
   act1DocsReady?: boolean; // ACT 1: GbizID・公的書類3点準備

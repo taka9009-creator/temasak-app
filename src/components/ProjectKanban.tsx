@@ -94,6 +94,10 @@ export default function ProjectKanban({
     if (kanbanMode === 'intro_4phase') {
       if (p.status === '失注') return false;
       const gate = getProjectSpecAndGateSummary(p);
+      if (colId === 'PHASE1') {
+        const stage = normalizeProgressStage(p);
+        if (stage !== 'kz送客' && stage !== '受注') return false;
+      }
       return gate.introPhase === colId;
     }
     return filterByColumn(p, colId);
@@ -531,6 +535,11 @@ export default function ProjectKanban({
                 {phaseMeta && (
                   <div style={{ fontSize: '0.68rem', color: '#475569', fontWeight: 700 }}>
                     {phaseMeta.subtitle}
+                    {col.id === 'PHASE1' && (
+                      <span style={{ display: 'inline-block', marginTop: '0.15rem', color: '#1d4ed8', fontWeight: 900 }}>
+                        ※ 対象：kz送客・受注 案件のみ表示
+                      </span>
+                    )}
                   </div>
                 )}
               </div>

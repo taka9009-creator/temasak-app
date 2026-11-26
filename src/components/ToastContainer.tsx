@@ -5,7 +5,7 @@ import { X, CheckCircle2, AlertTriangle, Info, Calendar } from 'lucide-react';
 
 export default function ToastContainer() {
   const { toasts, removeToast, markAsRead } = useNotifications();
-  const { handleCompleteAction } = useProjects();
+  const { handleCompleteAction, postponeAction } = useProjects();
 
   if (toasts.length === 0) return null;
 
@@ -22,6 +22,11 @@ export default function ToastContainer() {
       markAsRead(toast.id);
       if (toast.actionData?.taskId) {
         handleCompleteAction(toast.actionData.taskId);
+      }
+    } else if (actionType === 'postpone') {
+      markAsRead(toast.id);
+      if (toast.actionData?.taskId) {
+        postponeAction(toast.actionData.taskId, 1);
       }
     }
     removeToast(toast.id);

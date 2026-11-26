@@ -6,6 +6,7 @@ import { useWorkflow } from '../context/WorkflowContext';
 import type { Project, NextAction, ActionPriority } from '../types';
 import { CheckCircle2, AlertTriangle, UserPlus, CheckSquare, ArrowRight, Mic, Mail, Upload, X, RefreshCw } from 'lucide-react';
 import VoiceActionModal from '../components/VoiceActionModal';
+import { useIsSmartphone } from '../hooks/useIsSmartphone';
 import { parsePastedRosterText, convertParsedLeadsToProjects, inferDepartment } from '../utils/roster42Data';
 import {
   readInquiryEmlFiles,
@@ -41,6 +42,7 @@ export default function ProjectRegistration() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const { kanbanColumns } = useWorkflow();
+  const isSmartphone = useIsSmartphone();
 
   const [isVoiceModalOpen, setIsVoiceModalOpen] = useState(false);
   const [pasteRawText, setPasteRawText] = useState('');
@@ -200,10 +202,9 @@ export default function ProjectRegistration() {
 
   // クイック選択タグ
   const quickActions = [
+    '資料送付',
     '初回電話ヒアリング',
-    '資料・見積書送付',
-    'オンラインデモ調整',
-    '訪問デモ・現調'
+    'オンラインデモ調整'
   ];
 
   // 重複チェック（名称の部分一致・電話番号・反響番号）
@@ -432,47 +433,51 @@ export default function ProjectRegistration() {
           </div>
         </div>
 
-        {/* 🎙️ 喋って一括入力ボタン */}
-        <button
-          type="button"
-          onClick={() => setIsVoiceModalOpen(true)}
-          style={{
-            minHeight: '44px',
-            padding: '0.5rem 1rem',
-            borderRadius: '2rem',
-            backgroundColor: '#eef2ff',
-            color: 'var(--primary)',
-            border: '1px solid rgba(79, 70, 229, 0.25)',
-            fontWeight: 700,
-            fontSize: '0.9rem',
-            cursor: 'pointer',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.45rem',
-            boxShadow: '0 2px 6px rgba(79, 70, 229, 0.15)'
-          }}
-        >
-          <Mic size={18} color="var(--primary)" />
-          <span>🎙️ 喋って一括入力</span>
-        </button>
+        {/* 🎙️ スマホ専用：喋って一括入力ボタン */}
+        {isSmartphone && (
+          <button
+            type="button"
+            onClick={() => setIsVoiceModalOpen(true)}
+            style={{
+              minHeight: '44px',
+              padding: '0.5rem 1rem',
+              borderRadius: '2rem',
+              backgroundColor: '#eef2ff',
+              color: 'var(--primary)',
+              border: '1px solid rgba(79, 70, 229, 0.25)',
+              fontWeight: 700,
+              fontSize: '0.9rem',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '0.45rem',
+              boxShadow: '0 2px 6px rgba(79, 70, 229, 0.15)'
+            }}
+          >
+            <Mic size={18} color="var(--primary)" />
+            <span>🎙️ 喋って一括入力</span>
+          </button>
+        )}
       </div>
 
-      {/* 音声入力モーダル */}
-      <VoiceActionModal
-        isOpen={isVoiceModalOpen}
-        onClose={() => setIsVoiceModalOpen(false)}
-        onFillForm={(parsed) => {
-          setFormData(prev => ({
-            ...prev,
-            clinicName: parsed.clinicName !== '新規お問い合わせ案件' ? parsed.clinicName : prev.clinicName,
-            contactPerson: parsed.contactPerson || prev.contactPerson,
-            todoTitle: parsed.todoTitle || prev.todoTitle,
-            todoDeadline: parsed.deadline || prev.todoDeadline,
-            todoPriority: parsed.priority || prev.todoPriority,
-            memo: parsed.memo || prev.memo
-          }));
-        }}
-      />
+      {/* スマホ専用：音声入力モーダル */}
+      {isSmartphone && (
+        <VoiceActionModal
+          isOpen={isVoiceModalOpen}
+          onClose={() => setIsVoiceModalOpen(false)}
+          onFillForm={(parsed) => {
+            setFormData(prev => ({
+              ...prev,
+              clinicName: parsed.clinicName !== '新規お問い合わせ案件' ? parsed.clinicName : prev.clinicName,
+              contactPerson: parsed.contactPerson || prev.contactPerson,
+              todoTitle: parsed.todoTitle || prev.todoTitle,
+              todoDeadline: parsed.deadline || prev.todoDeadline,
+              todoPriority: parsed.priority || prev.todoPriority,
+              memo: parsed.memo || prev.memo
+            }));
+          }}
+        />
+      )}
 
       {/* 📧 EML読み込みで自動入力（資料請求・お問い合わせフォームのメール） */}
       <section
