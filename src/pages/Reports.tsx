@@ -330,7 +330,6 @@ export default function Reports() {
       '各種デモ決定 (+5p)': { count: 0, pts: 0 },
       'kz送客・補助金コンサル (+5p)': { count: 0, pts: 0 },
       '架電: 会話 (+3p)': { count: 0, pts: 0 },
-      '現地訪問 (+3p)': { count: 0, pts: 0 },
       '相談メール (+3p)': { count: 0, pts: 0 },
       'ポスティング (+2p)': { count: 0, pts: 0 },
       '後追いメール (+2p)': { count: 0, pts: 0 },
@@ -367,9 +366,6 @@ export default function Reports() {
         } else if (t.includes('ポスティング')) {
           actionBreakdown['ポスティング (+2p)'].count++;
           actionBreakdown['ポスティング (+2p)'].pts += pVal;
-        } else if (t.includes('訪問')) {
-          actionBreakdown['現地訪問 (+3p)'].count++;
-          actionBreakdown['現地訪問 (+3p)'].pts += pVal;
         } else if (t.includes('【会話】')) {
           actionBreakdown['架電: 会話 (+3p)'].count++;
           actionBreakdown['架電: 会話 (+3p)'].pts += pVal;

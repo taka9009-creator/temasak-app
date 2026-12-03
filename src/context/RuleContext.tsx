@@ -202,7 +202,7 @@ export const DEFAULT_EASY_OS_RULES: GlobalRule[] = [
     id: 'rule-easy-7',
     name: '🏆 クリニック累計ポイント【10p以上】到達 ➔ ホットリード覚醒！「院長最終クロージング」',
     category: 'ポイント到達連動',
-    description: '初動メール(5p)＋会話(3p)＋訪問(3p)など、クリニック累計が10p以上に達した案件を「受注目前の最重要クリニック」として自動ロックオンします。',
+    description: '初動メール(5p)＋会話(3p)＋デモ(5p)など、クリニック累計が10p以上に達した案件を「受注目前の最重要クリニック」として自動ロックオンします。',
     isActive: true,
     targetSegment: 'clinic_only',
     triggerType: 'points_reached',
@@ -217,9 +217,9 @@ export const DEFAULT_EASY_OS_RULES: GlobalRule[] = [
   },
   {
     id: 'rule-easy-8',
-    name: '🏢【BtoB別枠】ディーラー・パートナー企業に「会話(+3p)/訪問(+3p)」➔ 同行デモ候補医院リストアップ',
+    name: '🏢【BtoB別枠】ディーラー・パートナー企業に「会話(+3p)」➔ 同行デモ候補医院リストアップ',
     category: 'BtoBディーラー別枠',
-    description: 'BtoB別枠のディーラー・パートナー企業と会話または訪問した際、直販とは異なる「紹介案件・同行デモクリニックの掘り起こし」タスクを生成します。',
+    description: 'BtoB別枠のディーラー・パートナー企業と会話した際、直販とは異なる「紹介案件・同行デモクリニックの掘り起こし」タスクを生成します。',
     isActive: true,
     targetSegment: 'btob_only',
     triggerType: 'action_recorded',
@@ -291,23 +291,6 @@ export const RULE_IDEA_CATALOG: Omit<GlobalRule, 'id'>[] = [
     nextStage: '初動'
   },
   {
-    name: '🚶 現地訪問(+3p)実施 ➔ 当日「訪問お礼＋相談メール(+3p)」コンボ（計+6p獲得）',
-    category: '初動・架電加速',
-    description: '飛び込み・挨拶訪問(+3p)を実施した当日に、お礼の「相談メール(+3p)」を送ることで1日で6pを稼ぎつつ進捗を【検討】へ引き上げます。',
-    isActive: true,
-    targetSegment: 'clinic_only',
-    triggerType: 'action_recorded',
-    triggerValue: '訪問',
-    actionType: 'create_task',
-    actionTitle: '📨 現地訪問のお礼 ＆ ヒアリング「相談メール(+3p)」送付（同日コンボ）',
-    actionDaysToDeadline: 0,
-    actionAssignee: '松浦 貴文',
-    actionPriority: '高',
-    actionMemo: '現地訪問(+3p)の記憶が新しい当日中に「相談メール(+3p)」を送付し、オンラインまたは訪問デモ(+5p)の日程候補を提示する。',
-    nextStage: '検討',
-    aiDraftHint: '相談メール'
-  },
-  {
     name: '✨【新規開業クリニック特化】新規開業案件の反響時 ➔ 即日「初動メール(+5p)＋内覧会前デモ提案」',
     category: 'デモ・見積・後追い',
     description: 'クリニック名に「新規開業」を含む案件は導入決定スピードが速いため、即日で内覧会・開院スケジュールに合わせたデモ提案タスクを生成します。',
@@ -376,12 +359,12 @@ export const RULE_IDEA_CATALOG: Omit<GlobalRule, 'id'>[] = [
     actionDaysToDeadline: 0,
     actionAssignee: '松浦 貴文',
     actionPriority: '中',
-    actionMemo: 'BtoBディーラーは定期的な顔出し・情報交換が紹介数に直結するため、訪問(+3p)または電話会話(+3p)で最新案件を伺う。'
+    actionMemo: 'BtoBディーラーは定期的な顔出し・情報交換が紹介数に直結するため、電話会話(+3p)や訪問デモ(+5p)で最新案件を伺う。'
   },
   {
     name: '🔥 クリニック累計【15p以上】で未受注 ➔ 「上長同行・特別キャンペーン条件での最終後追い」',
     category: 'ポイント到達連動',
-    description: '累計15p以上（デモ・見積・訪問・相談メール等を複数回実施）なのにまだ「受注」に至っていない案件を検出し、決裁突破アクションを起動します。',
+    description: '累計15p以上（デモ・見積・相談メール等を複数回実施）なのにまだ「受注」に至っていない案件を検出し、決裁突破アクションを起動します。',
     isActive: true,
     targetSegment: 'clinic_only',
     triggerType: 'points_reached',
@@ -429,7 +412,9 @@ export function RuleProvider({ children }: { children: ReactNode }) {
       const saved = localStorage.getItem(LOCAL_RULES_STORAGE_KEY);
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          return parsed.filter((r: GlobalRule) => r.triggerValue !== '訪問');
+        }
       }
     } catch (e) {
       console.error('Failed to load rules from localStorage:', e);
@@ -484,7 +469,7 @@ export function RuleProvider({ children }: { children: ReactNode }) {
             conditionValue: r.condition_value || undefined
           };
         });
-        setRules(formattedRules);
+        setRules(formattedRules.filter(r => r.triggerValue !== '訪問'));
       },
       error => {
         console.error('Firestore rules error:', error);

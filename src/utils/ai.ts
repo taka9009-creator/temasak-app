@@ -256,7 +256,7 @@ export function generateSmartLocalSummary(activitiesText: string, customPrompt?:
 
   if (segment.includes('BtoB') || segment.includes('ディーラー')) {
     if (!hasEstimate && !hasDemo) {
-      recommendedAction = '📞 架電: 会話 (+3p) または 🚶 現地訪問 (+3p) で担当営業マンへ紹介案件ヒアリング';
+      recommendedAction = '📞 架電: 会話 (+3p) または 🚗 訪問デモ (+5p) 打診で担当営業マンへ紹介案件ヒアリング';
       recommendedTiming = '明日 または +3日後';
       talkPoint = '「現在クリニック様から引き合いの多い自動精算・予約連携の最新事例資料をお持ちしました。先生方から受付業務でご相談を受けている案件はございませんか？」と切り出すのが効果的です。';
     } else {

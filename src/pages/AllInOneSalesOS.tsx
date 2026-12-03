@@ -25,7 +25,6 @@ import {
   Archive,
   X,
   Trophy,
-  Footprints,
   Send,
   MessageSquare,
   ChevronDown,
@@ -73,16 +72,7 @@ type AreaFilter = 'all' | '北海道' | '宮城県' | '福島県' | '秋田県' 
 type SortMode = 'date_desc' | 'points_desc' | 'points_asc';
 type SegmentViewMode = 'split' | 'clinic_only' | 'kz_only' | 'btob_only' | 'won_only' | 'archived_only';
 
-const DAILY_PT_Goal = 20;
 const LOST_REASONS: LostReasonType[] = ['他社導入', '金銭面', 'その他'];
-
-interface PointLog {
-  id: string;
-  time: string;
-  clinicName: string;
-  actionLabel: string;
-  pts: number;
-}
 
 export default function AllInOneSalesOS() {
   const navigate = useNavigate();
@@ -128,9 +118,6 @@ export default function AllInOneSalesOS() {
     reason: LostReasonType;
     note: string;
   } | null>(null);
-
-  // ポイント履歴開閉状態
-  const [isPtHistoryOpen, setIsPtHistoryOpen] = useState(false);
 
   // カード表示密度（standard: 標準 / compact: まとめ表示）※PC・スマホとも初期値まとめ表示
   const [cardDensity, setCardDensity] = useState<'standard' | 'compact'>(() => {
@@ -225,18 +212,6 @@ export default function AllInOneSalesOS() {
   const [segmentViewMode, setSegmentViewMode] = useState<SegmentViewMode>('split');
   const [kpiSegmentTab, setKpiSegmentTab] = useState<'clinic' | 'btob'>('clinic');
 
-  // 20pt ミッション状態 (LocalStorage永続化)
-  const [pointLogs, setPointLogs] = useState<PointLog[]>(() => {
-    try {
-      const saved = localStorage.getItem('temasak_easy_os_pts');
-      if (saved) return JSON.parse(saved);
-    } catch (e) {}
-    return [
-      { id: 'pt-init-1', time: '09:30', clinicName: 'おおまがり鈴木内科医院', actionLabel: '初動メール送付 (+5pt)', pts: 5 },
-      { id: 'pt-init-2', time: '10:15', clinicName: '医療法人たねだ内科クリニック', actionLabel: '電話会話・ヒアリング (+3pt)', pts: 3 }
-    ];
-  });
-
   // 詳細ドロワー / AIモーダル状態
   const [detailProjectId, setDetailProjectId] = useState<string | null>(null);
   const [detailInitialTab, setDetailInitialTab] = useState<'basicInfo' | 'activities' | 'cashlessStatus' | 'deviceInfo' | 'prepStatus' | 'installation'>('basicInfo');
@@ -313,23 +288,6 @@ export default function AllInOneSalesOS() {
       triggerToast(`🗑️ 「${p.clinicName}」をリストから削除しました`);
     }
   };
-
-  const addPoint = (clinicName: string, actionLabel: string, pts: number) => {
-    const nowTime = new Date().toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' });
-    const newLog: PointLog = {
-      id: `pt-${Date.now()}`,
-      time: nowTime,
-      clinicName,
-      actionLabel,
-      pts
-    };
-    const next = [newLog, ...pointLogs];
-    setPointLogs(next);
-    localStorage.setItem('temasak_easy_os_pts', JSON.stringify(next));
-  };
-
-  const totalPointsToday = useMemo(() => pointLogs.reduce((acc, item) => acc + item.pts, 0), [pointLogs]);
-  const ptProgressPct = Math.min(100, Math.round((totalPointsToday / DAILY_PT_Goal) * 100));
 
   // 各案件のデモ情報（種別・日付・時間）抽出ヘルパー
   const extractDemoInfo = (p: Project): { type: string; date: string; time?: string } | null => {
@@ -753,7 +711,7 @@ export default function AllInOneSalesOS() {
     searchQuery.trim() !== '' ||
     segmentViewMode !== 'split';
 
-  // ワンクリック記録ハンドラ（本日の20ptミッション加算 ＋ クリニック別ポイント加算）
+  // ワンクリック記録ハンドラ（クリニック別ポイント加算）
   const handleOneClickRecord = (
     p: Project,
     outcome: QuickCallOutcome,
@@ -777,7 +735,6 @@ export default function AllInOneSalesOS() {
       'オンラインデモ': { pts: 5, label: `オンラインデモ決定 [${dateTimeBracket}] (+5p)` },
       '訪問デモ': { pts: 5, label: `訪問デモ決定 [${dateTimeBracket}] (+5p)` },
       '来社デモ': { pts: 5, label: `来社デモ決定 [${dateTimeBracket}] (+5p)` },
-      '訪問': { pts: 3, label: 'クリニック現地訪問 (+3p)' },
       'ポスティング': { pts: 2, label: 'ポスティング実施 (+2p)' },
       '相談メール': { pts: 3, label: '相談メール送付 (+3p)' },
       '後追いメール': { pts: 2, label: '後追いメール送付 (+2p)' },
@@ -788,7 +745,6 @@ export default function AllInOneSalesOS() {
     };
 
     const info = ptMap[outcome] || { pts, label: `${outcome} (+${pts}p)` };
-    addPoint(p.clinicName, info.label, info.pts);
     const dateMsg = actionDate ? `（日時: ${actionDate}${timePart}）` : '';
 
     const stageMap: Partial<Record<QuickCallOutcome, string>> = {
@@ -797,7 +753,6 @@ export default function AllInOneSalesOS() {
       '折返待ち': '初動',
       'ポスティング': '初動',
       '会話': p.status === '見積' ? '検討' : '初動',
-      '訪問': p.status === '見積' ? '検討' : '初動',
       'オンラインデモ': 'デモ',
       '訪問デモ': 'デモ',
       '来社デモ': 'デモ',
@@ -850,8 +805,6 @@ export default function AllInOneSalesOS() {
       defaultDate = p.initialEmailDate;
     } else if (actionType === '見積書送付' && p.estimateSentDate) {
       defaultDate = p.estimateSentDate;
-    } else if (actionType === '訪問' && p.visitDate) {
-      defaultDate = p.visitDate;
     } else if (actionType === 'ポスティング' && p.postingDate) {
       defaultDate = p.postingDate;
     } else if (actionType === '相談メール' && p.consultEmailDate) {
@@ -1190,16 +1143,11 @@ ${isNewOpen ? '【新規ご開業向けの特別サポート】\nご開業前の
     const newProjs = created.map(c => c.project);
     const newActs = created.map(c => c.action);
     addProjectsBulk(newProjs, newActs);
-    addPoint(
-      newProjs[0].clinicName + (newProjs.length > 1 ? ` 他${newProjs.length - 1}件` : ''),
-      `EML新規反響登録 (${newProjs.length}件) (+${newProjs.length}p)`,
-      newProjs.length
-    );
     setEmlPreviewItems([]);
     setEmlParseErr('');
     if (pastedEmlItem) setPasteInputText('');
     setIsPasteBoxOpen(false);
-    triggerToast(`📧 EMLから ${newProjs.length} 件の新規案件を名簿に追加しました！（+${newProjs.length}p）`);
+    triggerToast(`📧 EMLから ${newProjs.length} 件の新規案件を名簿に追加しました！`);
   };
 
   const handleUpdateExistingFromEmlInOS = (target: Project, item: ParsedInquiryEml) => {
@@ -1216,14 +1164,9 @@ ${isNewOpen ? '【新規ご開業向けの特別サポート】\nご開業前の
     }
     const { projects: newProjs, actions: newActs } = convertParsedLeadsToProjects(parsedPreviewLeads);
     addProjectsBulk(newProjs, newActs);
-    addPoint(
-      newProjs[0].clinicName + (newProjs.length > 1 ? ` 他${newProjs.length - 1}件` : ''),
-      `コピペ新規反響登録 (${newProjs.length}件) (+${newProjs.length}p)`,
-      newProjs.length
-    );
     setPasteInputText('');
     setIsPasteBoxOpen(false);
-    triggerToast(`🎉 コピペから ${newProjs.length} 件の新規案件を一括追加しました！（+${newProjs.length}p）`);
+    triggerToast(`🎉 コピペから ${newProjs.length} 件の新規案件を一括追加しました！`);
   };
 
   return (
@@ -1343,56 +1286,9 @@ ${isNewOpen ? '【新規ご開業向けの特別サポート】\nご開業前の
               </div>
             </div>
           </div>
-
-          {/* 今日の20ptミッション・ミニゲージ */}
-          <div className="sos-mission" style={{
-            backgroundColor: 'rgba(255,255,255,0.1)',
-            border: '1px solid rgba(255,255,255,0.18)',
-            borderRadius: '0.85rem',
-            padding: '0.75rem 1.25rem',
-            minWidth: '320px',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '0.4rem'
-          }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem' }}>
-              <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#fde68a', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                🔥 今日の20ptミッション
-              </span>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-                <span style={{ fontSize: '1.15rem', fontWeight: 800, color: '#ffffff' }}>
-                  {totalPointsToday} <span style={{ fontSize: '0.8rem', color: '#cbd5e1' }}>/ {DAILY_PT_Goal} pt</span>
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setIsPtHistoryOpen(prev => !prev)}
-                  style={{
-                    padding: '0.18rem 0.5rem',
-                    borderRadius: '0.35rem',
-                    border: '1px solid rgba(255,255,255,0.25)',
-                    backgroundColor: 'rgba(255,255,255,0.12)',
-                    color: '#e2e8f0',
-                    fontSize: '0.7rem',
-                    fontWeight: 700,
-                    cursor: 'pointer'
-                  }}
-                >
-                  {isPtHistoryOpen ? '履歴を閉じる' : '獲得履歴'}
-                </button>
-              </div>
-            </div>
-            <div style={{ width: '100%', height: '8px', backgroundColor: 'rgba(0,0,0,0.35)', borderRadius: '999px', overflow: 'hidden' }}>
-              <div style={{
-                width: `${ptProgressPct}%`,
-                height: '100%',
-                background: 'linear-gradient(90deg, #f59e0b, #10b981)',
-                transition: 'width 0.3s ease'
-              }} />
-            </div>
-          </div>
         </div>
 
-        {/* ポイント配点ルール一覧（日次＆クリニック別共通）バッジバー（表示/非表示切り替え対応） */}
+        {/* ポイント配点ルール一覧（クリニック別ポイント制）バッジバー（表示/非表示切り替え対応） */}
         <div style={{
           display: 'flex',
           flexDirection: 'column',
@@ -1505,7 +1401,6 @@ ${isNewOpen ? '【新規ご開業向けの特別サポート】\nご開業前の
                 </span>
               ))}
               {[
-                '🚶 訪問 +3p',
                 '📮 ポスティング +2p',
                 '📩 相談メール +3p',
                 '📨 後追いメール +2p',
@@ -1529,65 +1424,6 @@ ${isNewOpen ? '【新規ご開業向けの特別サポート】\nご開業前の
             </div>
           )}
         </div>
-
-        {/* 獲得ポイント履歴ドロワー */}
-        {isPtHistoryOpen && (
-          <div style={{
-            backgroundColor: 'rgba(15, 23, 42, 0.75)',
-            borderRadius: '0.65rem',
-            padding: '0.75rem 1rem',
-            border: '1px solid rgba(255,255,255,0.15)',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '0.4rem'
-          }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span style={{ fontSize: '0.78rem', fontWeight: 700, color: '#fde68a' }}>
-                📊 本日の獲得ポイント履歴（計 {totalPointsToday} pt）
-              </span>
-              <button
-                type="button"
-                onClick={() => {
-                  setPointLogs([]);
-                  localStorage.setItem('temasak_easy_os_pts', JSON.stringify([]));
-                  triggerToast('本日のポイントを 0pt にリセットしました');
-                }}
-                style={{
-                  background: 'transparent',
-                  border: '1px solid rgba(255,255,255,0.25)',
-                  color: '#cbd5e1',
-                  fontSize: '0.7rem',
-                  padding: '0.15rem 0.5rem',
-                  borderRadius: '0.3rem',
-                  cursor: 'pointer'
-                }}
-              >
-                0ptにリセット
-              </button>
-            </div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem', maxHeight: '110px', overflowY: 'auto' }}>
-              {pointLogs.length === 0 ? (
-                <span style={{ fontSize: '0.75rem', color: '#94a3b8' }}>まだ本日の記録はありません。各顧客カードのボタンを押すと自動加算されます。</span>
-              ) : (
-                pointLogs.map(log => (
-                  <span
-                    key={log.id}
-                    style={{
-                      backgroundColor: 'rgba(255,255,255,0.08)',
-                      border: '1px solid rgba(255,255,255,0.12)',
-                      padding: '0.2rem 0.55rem',
-                      borderRadius: '0.4rem',
-                      fontSize: '0.74rem',
-                      color: '#f8fafc'
-                    }}
-                  >
-                    <strong style={{ color: '#34d399' }}>+{log.pts}p</strong> {log.clinicName}（{log.actionLabel} / {log.time}）
-                  </span>
-                ))
-              )}
-            </div>
-          </div>
-        )}
       </div>
 
       {/* 2. KPI リアルタイム集計バー（直販枠 KPI ⇔ BtoB別枠 KPI セグメンテッドコントロール切替） */}
@@ -2886,7 +2722,6 @@ ${isNewOpen ? '【新規ご開業向けの特別サポート】\nご開業前の
           const hasEmail = project.memo?.includes('〇メール済') || !!project.initialEmailDate;
           const hasInitialEmail = project.memo?.includes('初動メール済') || !!project.initialEmailDate;
           const hasEstimate = project.memo?.includes('見積書送付済') || !!project.estimateSentDate;
-          const hasVisit = project.memo?.includes('訪問済') || !!project.visitDate;
           const hasPosting = project.memo?.includes('ポスティング済') || !!project.postingDate;
           const hasConsultEmail = project.memo?.includes('相談メール済') || !!project.consultEmailDate;
           const hasFollowupEmail = project.memo?.includes('後追いメール済') || !!project.followupEmailDate;
@@ -3138,24 +2973,6 @@ ${isNewOpen ? '【新規ご開業向けの特別サポート】\nご開業前の
                       >
                         🗓️ {demoInfo.type}: {demoInfo.date}
                         {demoInfo.time ? ` ${demoInfo.time}` : ''}
-                      </span>
-                    )}
-
-                    {hasVisit && (
-                      <span
-                        onClick={() => openDemoDatePicker(project, '訪問')}
-                        title="クリックして訪問の実施日を選択・更新"
-                        style={{
-                          padding: '0.14rem 0.55rem',
-                          borderRadius: '0.3rem',
-                          backgroundColor: '#e0e7ff',
-                          color: '#3730a3',
-                          border: '1px solid #c7d2fe',
-                          fontWeight: 800,
-                          cursor: 'pointer'
-                        }}
-                      >
-                        🚶 訪問済{project.visitDate ? ` (${project.visitDate.slice(5)})` : ''}
                       </span>
                     )}
 
@@ -3964,27 +3781,7 @@ ${isNewOpen ? '【新規ご開業向けの特別サポート】\nご開業前の
                     {/* 区切り線 */}
                     <span style={{ width: '1px', height: '18px', backgroundColor: '#cbd5e1', margin: '0 0.15rem' }} />
 
-                    {/* 新規追加: 訪問 (+3p) / ポスティング (+2p) / 相談メール (+3p) */}
-                    <button
-                      onClick={() => openDemoDatePicker(project, '訪問')}
-                      title="「訪問 (+3p)」の実施日を選択して記録"
-                      style={{
-                        padding: '0.32rem 0.6rem',
-                        borderRadius: '0.45rem',
-                        border: isDemoPickerOpenForThis && activeDemoPicker?.demoType === '訪問' ? '2px solid #3730a3' : '1px solid #818cf8',
-                        backgroundColor: hasVisit || (isDemoPickerOpenForThis && activeDemoPicker?.demoType === '訪問') ? '#e0e7ff' : '#ffffff',
-                        color: '#3730a3',
-                        fontSize: '0.74rem',
-                        fontWeight: 800,
-                        cursor: 'pointer',
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '0.2rem'
-                      }}
-                    >
-                      <Footprints size={12} /> 訪問 (+3p)
-                    </button>
-
+                    {/* ポスティング (+2p) / 相談メール (+3p) */}
                     <button
                       onClick={() => openDemoDatePicker(project, 'ポスティング')}
                       title="「ポスティング (+2p)」の実施日を選択して記録"
@@ -5102,8 +4899,7 @@ ${isNewOpen ? '【新規ご開業向けの特別サポート】\nご開業前の
                       } else if (aiScene === 'estimate') {
                         handleOneClickRecord(aiModalProject, '見積書送付');
                       } else {
-                        addPoint(aiModalProject.clinicName, 'AIナレッジ文面起案・コピー (+2p)', 2);
-                        triggerToast(`📋 文面をコピーし、+2p 獲得しました！`);
+                        triggerToast(`📋 文面をコピーしました！`);
                       }
                     }}
                     style={{
@@ -5124,7 +4920,7 @@ ${isNewOpen ? '【新規ご開業向けの特別サポート】\nご開業前の
                   >
                     {copiedFlag ? <Check size={18} /> : <Copy size={18} />}
                     {copiedFlag
-                      ? 'コピー＆ポイント記録完了！'
+                      ? 'コピー完了！'
                       : aiScene === 'initial_email'
                       ? 'コピーして「初動メール (+5p)」を記録'
                       : aiScene === 'consult_email'
@@ -5133,7 +4929,7 @@ ${isNewOpen ? '【新規ご開業向けの特別サポート】\nご開業前の
                       ? 'コピーして「後追いメール (+2p)」を記録'
                       : aiScene === 'estimate'
                       ? 'コピーして「見積書送付 (+5p)」を記録'
-                      : '件名＋本文をワンクリックコピー (+2p)'}
+                      : '件名＋本文をワンクリックコピー'}
                   </button>
 
                   <a
@@ -5149,8 +4945,6 @@ ${isNewOpen ? '【新規ご開業向けの特別サポート】\nご開業前の
                         handleOneClickRecord(aiModalProject, '後追いメール');
                       } else if (aiScene === 'estimate') {
                         handleOneClickRecord(aiModalProject, '見積書送付');
-                      } else {
-                        addPoint(aiModalProject.clinicName, 'Gmail起案オープン (+2p)', 2);
                       }
                     }}
                     style={{

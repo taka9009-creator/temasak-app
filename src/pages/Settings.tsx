@@ -303,7 +303,6 @@ ${(sampleProject.activities || []).map(a => `[${a.date}] ${a.type} - ${a.content
                 <option value="オンラインデモ">💻 オンラインデモ (+5p)</option>
                 <option value="訪問デモ">🚗 訪問デモ (+5p)</option>
                 <option value="来社デモ">🏢 来社デモ (+5p)</option>
-                <option value="訪問">🚶 現地訪問 (+3p)</option>
                 <option value="ポスティング">📮 ポスティング (+2p)</option>
                 <option value="相談メール">📨 相談メール (+3p)</option>
                 <option value="後追いメール">📮 後追いメール (+2p)</option>
