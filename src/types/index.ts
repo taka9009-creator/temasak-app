@@ -163,6 +163,7 @@ export interface PipelineMap {
 
   // PDF Page 6-7 & Page 10: デジタル化AI導入補助金 ＆ KIZASHI（kz）申請・公的書類3点＋GbizID・2回支払い管理
   subsidyName?: string; // 補助金枠（インボイス枠[インボイス対応類型]★注目 / 通常枠 等）
+  subsidyRound?: SubsidyRound | ''; // デジタル化・AI導入補助金 公募回（1次〜8次）
   subsidyNextApp?: string; // 申込回次（例：第7次申請締切 6/19 等）
   referralDeadline?: string; // 申請前準備目安日（例：〜5/12）
   applicationDeadline?: string; // 申請締切日（例：6/19）
@@ -361,6 +362,10 @@ export const TEMASAK_BMPOS_PC_OPTIONS = [
     subtitle: '医院様でお持ちのPCを使用します（Core i5第11世代以上・メモリ8GB以上・BM-POS専用機に限ります）。'
   }
 ] as const;
+
+// PDF Page 6: デジタル化AI導入補助金 申請公募回（1次〜8次）
+export const SUBSIDY_ROUNDS = ['1次', '2次', '3次', '4次', '5次', '6次', '7次', '8次'] as const;
+export type SubsidyRound = (typeof SUBSIDY_ROUNDS)[number];
 
 // PDF Page 6: デジタル化AI導入補助金 枠・類型
 export const SUBSIDY_FRAME_OPTIONS = [
@@ -849,6 +854,7 @@ export interface Project {
   estimateSentDate?: string; // 見積書送付日 (+5p)
   demoType?: 'オンラインデモ' | '訪問デモ' | '来社デモ'; // デモ種別 (+5p)
   demoDate?: string; // デモ実施予定日・実施日
+  demoTime?: string; // デモ実施予定時刻（例: "14:00"）
   visitDate?: string; // 訪問実施日 (+3p)
   postingDate?: string; // ポスティング実施日 (+2p)
   consultEmailDate?: string; // 相談メール送付日 (+3p)
@@ -863,6 +869,34 @@ export interface Project {
 
   createdAt: string;
   updatedAt: string;
+}
+
+/**
+ * 案件のデモ・面談予定（種別・日付・時間）を統一抽出するヘルパー
+ */
+export function extractProjectDemoInfo(p: Project): { type: string; date: string; time?: string } | null {
+  const memo = p.memo || '';
+  if (p.demoDate) {
+    let time = p.demoTime || undefined;
+    if (!time) {
+      const m = memo.match(/面談日:\s*[0-9-]+\s+([0-9]{1,2}:[0-9]{2})/);
+      if (m) time = m[1];
+    }
+    return {
+      type: p.demoType || '面談・デモ',
+      date: p.demoDate,
+      time
+    };
+  }
+  const match = memo.match(/面談日:\s*([0-9-]+)(?:\s+([0-9]{1,2}:[0-9]{2}))?(?:\(([^)]+)\))?/);
+  if (match) {
+    return {
+      date: match[1],
+      time: match[2] || undefined,
+      type: match[3] || p.demoType || '面談・デモ'
+    };
+  }
+  return null;
 }
 
 /**
@@ -1040,23 +1074,20 @@ export function syncProjectWithActivities(project: Project, nextActivities: Acti
   let orderDate = findLatestDateByKeyword(['受注']);
 
   let demoDate: string | undefined;
+  let demoTime: string | undefined;
   let demoType: 'オンラインデモ' | '訪問デモ' | '来社デモ' | undefined;
   for (const act of nextActivities) {
     const text = `${act.type || ''} ${act.content || ''}`;
     if (text.includes('進捗移動:') || text.includes('ステージ移動:')) continue;
-    if (text.includes('オンラインデモ')) {
+    if (text.includes('オンラインデモ') || text.includes('訪問デモ') || text.includes('来社デモ')) {
       demoDate = act.date;
-      demoType = 'オンラインデモ';
-      break;
-    }
-    if (text.includes('訪問デモ')) {
-      demoDate = act.date;
-      demoType = '訪問デモ';
-      break;
-    }
-    if (text.includes('来社デモ')) {
-      demoDate = act.date;
-      demoType = '来社デモ';
+      demoType = text.includes('オンラインデモ')
+        ? 'オンラインデモ'
+        : text.includes('訪問デモ')
+        ? '訪問デモ'
+        : '来社デモ';
+      const timeMatch = (act.content || '').match(/([0-9]{1,2}:[0-9]{2})/);
+      demoTime = timeMatch ? timeMatch[1].padStart(5, '0') : project.demoTime;
       break;
     }
   }
@@ -1070,6 +1101,7 @@ export function syncProjectWithActivities(project: Project, nextActivities: Acti
     if (syncedStageIdx < 3) estimateSentDate = undefined;
     if (syncedStageIdx < 2) {
       demoDate = undefined;
+      demoTime = undefined;
       demoType = undefined;
     }
     if (syncedStageIdx < 1) initialEmailDate = undefined;
@@ -1120,7 +1152,8 @@ export function syncProjectWithActivities(project: Project, nextActivities: Acti
   if (!demoDate) {
     memo = memo.replace(/\s*\|\s*面談日:\s*[^|]+/g, '');
   } else if (memo.includes('面談日:')) {
-    memo = memo.replace(/面談日:\s*[^|]+/, `面談日: ${demoDate}(${demoType || '面談・デモ'}) `);
+    const demoDateTimeTag = demoTime ? `${demoDate} ${demoTime}` : demoDate;
+    memo = memo.replace(/面談日:\s*[^|]+/, `面談日: ${demoDateTimeTag}(${demoType || '面談・デモ'}) `);
   }
 
   return {
@@ -1132,6 +1165,7 @@ export function syncProjectWithActivities(project: Project, nextActivities: Acti
     initialEmailDate,
     estimateSentDate,
     demoDate,
+    demoTime,
     demoType,
     visitDate,
     postingDate,

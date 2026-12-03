@@ -3,6 +3,7 @@ import type { Project, ProjectStatus, NextAction, IntroPhaseId } from '../types'
 import {
   SALES_PROGRESS_FLOW,
   INTRO_FOUR_PHASES,
+  extractProjectDemoInfo,
   getProjectSpecAndGateSummary,
   normalizeProgressStage,
   getClinicTotalPoints,
@@ -641,9 +642,30 @@ export default function ProjectKanban({
                               padding: '0.08rem 0.35rem',
                               borderRadius: '0.25rem'
                             }} title="補助金利用案件：コンサルタント（kz）送客済・採択後に受注（※通常導入は直接受注）">
-                              💰 kz送客済
+                              💰 kz送客済{project.pipelineMap?.subsidyRound ? `(${project.pipelineMap.subsidyRound})` : ''}
                             </span>
                           )}
+                          {(() => {
+                            const demoInfo = extractProjectDemoInfo(project);
+                            if (!demoInfo || isArchived) return null;
+                            return (
+                              <span
+                                style={{
+                                  backgroundColor: '#f5f3ff',
+                                  color: '#6d28d9',
+                                  border: '1px solid #c4b5fd',
+                                  fontSize: '0.64rem',
+                                  fontWeight: 800,
+                                  padding: '0.08rem 0.35rem',
+                                  borderRadius: '0.25rem'
+                                }}
+                                title={`${demoInfo.type}: ${demoInfo.date}${demoInfo.time ? ` ${demoInfo.time}` : ''}`}
+                              >
+                                🗓️ {demoInfo.date.slice(5)}
+                                {demoInfo.time ? ` ${demoInfo.time}` : ''}
+                              </span>
+                            );
+                          })()}
                         </div>
 
                         {project.probability && !isArchived && (

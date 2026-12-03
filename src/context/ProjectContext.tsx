@@ -244,7 +244,9 @@ interface ProjectContextType {
     projectId: string,
     callOutcome: QuickCallOutcome,
     note?: string,
-    actionDate?: string
+    actionDate?: string,
+    actionTime?: string,
+    subsidyRound?: string
   ) => void;
   archiveProjectAsLost: (
     projectId: string,
@@ -359,6 +361,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
         initialEmailDate: proj.initialEmailDate ?? null,
         estimateSentDate: proj.estimateSentDate ?? null,
         demoDate: proj.demoDate ?? null,
+        demoTime: proj.demoTime ?? null,
         visitDate: proj.visitDate ?? null,
         postingDate: proj.postingDate ?? null,
         consultEmailDate: proj.consultEmailDate ?? null,
@@ -455,6 +458,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
           estimateSentDate: p.estimateSentDate || undefined,
           demoType: p.demoType || undefined,
           demoDate: p.demoDate || undefined,
+          demoTime: p.demoTime || undefined,
           visitDate: p.visitDate || undefined,
           postingDate: p.postingDate || undefined,
           consultEmailDate: p.consultEmailDate || undefined,
@@ -516,6 +520,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
               memo: isFirstRecoverySync ? rosterProj.memo : existing.memo,
               demoType: existing.demoType || rosterProj.demoType,
               demoDate: existing.demoDate || rosterProj.demoDate,
+              demoTime: existing.demoTime || rosterProj.demoTime,
               initialEmailDate: existing.initialEmailDate || rosterProj.initialEmailDate,
               estimateSentDate: existing.estimateSentDate || rosterProj.estimateSentDate,
               clinicPoints: Math.max(existing.clinicPoints || 0, rosterProj.clinicPoints || 0),
@@ -767,7 +772,9 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
     projectId: string,
     callOutcome: QuickCallOutcome,
     note?: string,
-    actionDate?: string
+    actionDate?: string,
+    actionTime?: string,
+    subsidyRound?: string
   ) => {
     const todayStr = format(new Date(), 'yyyy-MM-dd');
     const targetDate = actionDate || todayStr;
@@ -784,11 +791,13 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
         let actType = `架電: ${callOutcome} (+${earnedPoints}p)`;
         let actContent = `架電結果: 【${callOutcome}】(+${earnedPoints}p)${note ? ` - ${note}` : ''}`;
         let updatedMemo = p.memo || '';
+        let nextPipelineMap = p.pipelineMap ? { ...p.pipelineMap } : undefined;
 
         let initialEmailDate = p.initialEmailDate;
         let estimateSentDate = p.estimateSentDate;
         let demoType = p.demoType;
         let demoDate = p.demoDate;
+        let demoTime = p.demoTime;
         let visitDate = p.visitDate;
         let postingDate = p.postingDate;
         let consultEmailDate = p.consultEmailDate;
@@ -863,12 +872,14 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
           newPriority = '高';
           demoType = callOutcome;
           demoDate = targetDate;
+          demoTime = actionTime !== undefined ? (actionTime.trim() || undefined) : p.demoTime;
+          const demoDateTimeStr = demoTime ? `${targetDate} ${demoTime}` : targetDate;
           actType = `${callOutcome} (+5p)`;
-          actContent = `【${callOutcome}】実施日: ${targetDate} に決定 (+5p)${note ? ` - ${note}` : ''}`;
+          actContent = `【${callOutcome}】実施予定日時: ${demoDateTimeStr} に決定 (+5p)${note ? ` - ${note}` : ''}`;
           if (updatedMemo.includes('架電状況:')) {
             updatedMemo = updatedMemo.replace(/架電状況:\s*[^|]+/, '架電状況: 会話 ');
           }
-          const demoTag = `面談日: ${targetDate}(${callOutcome})`;
+          const demoTag = `面談日: ${demoDateTimeStr}(${callOutcome})`;
           if (updatedMemo.includes('面談日:')) {
             updatedMemo = updatedMemo.replace(/面談日:\s*[^|]+/, `${demoTag} `);
           } else {
@@ -924,8 +935,19 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
           newProb = 'A';
           newPriority = '高';
           kzReferralDate = targetDate;
+          if (subsidyRound !== undefined) {
+            nextPipelineMap = {
+              ...(p.pipelineMap || {}),
+              subsidyRound: subsidyRound as any,
+              subsidyName:
+                !p.pipelineMap?.subsidyName || p.pipelineMap.subsidyName === '補助金なし（通常導入）'
+                  ? 'インボイス枠（インボイス対応類型）★注目'
+                  : p.pipelineMap.subsidyName
+            };
+          }
+          const roundTag = subsidyRound ? `【デジタル化・AI導入補助金 ${subsidyRound}】` : '';
           actType = '💰 kz送客 (+5p)';
-          actContent = `【kz送客（補助金利用）】コンサルタント（kz）へ送客完了・採択後に受注（送客日: ${targetDate} / +5p）${note ? ` - ${note}` : ''}`;
+          actContent = `【kz送客（補助金利用）】${roundTag}コンサルタント（kz）へ送客完了・採択後に受注（送客日: ${targetDate} / +5p）${note ? ` - ${note}` : ''}`;
           if (updatedMemo.includes('kz送客済')) {
             updatedMemo = updatedMemo.replace(/kz送客済\([^)]*\)/, `kz送客済(${targetDate})`);
           } else {
@@ -950,11 +972,16 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
           newStatus = 'デモ';
           newProb = 'A';
           newPriority = '高';
-          actType = '面談・商談設定 (+5p)';
-          actContent = `面談・デモ実施（または日程確定: ${targetDate}）を記録 (+5p)${note ? `: ${note}` : ''}`;
           demoDate = targetDate;
-          if (!updatedMemo.includes('面談日:')) {
-            updatedMemo = `${updatedMemo} | 面談日: ${targetDate}`;
+          demoTime = actionTime !== undefined ? (actionTime.trim() || undefined) : p.demoTime;
+          const demoDateTimeStr = demoTime ? `${targetDate} ${demoTime}` : targetDate;
+          actType = '面談・商談設定 (+5p)';
+          actContent = `面談・デモ実施予定（${demoDateTimeStr}）を記録 (+5p)${note ? `: ${note}` : ''}`;
+          const demoTag = `面談日: ${demoDateTimeStr}`;
+          if (updatedMemo.includes('面談日:')) {
+            updatedMemo = updatedMemo.replace(/面談日:\s*[^|]+/, `${demoTag} `);
+          } else {
+            updatedMemo = `${updatedMemo} | ${demoTag}`;
           }
         } else if (callOutcome === '資料送付') {
           actType = '資料・メール送付 (+2p)';
@@ -999,12 +1026,14 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
           estimateSentDate,
           demoType,
           demoDate,
+          demoTime,
           visitDate,
           postingDate,
           consultEmailDate,
           followupEmailDate,
           kzReferralDate,
           orderDate,
+          ...(nextPipelineMap ? { pipelineMap: nextPipelineMap } : {}),
           lastActivityAt: targetDate,
           updatedAt: nowIso,
           activities: [newActivity, ...(p.activities || [])]
@@ -1025,8 +1054,14 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
         return a;
       });
 
+      const isDemoOutcome =
+        callOutcome === 'オンラインデモ' ||
+        callOutcome === '訪問デモ' ||
+        callOutcome === '来社デモ' ||
+        callOutcome === '面談設定';
+
       const targetProject = projects.find(p => p.id === projectId);
-      if (targetProject) {
+      if (targetProject && !isDemoOutcome) {
         const nextPts = getClinicTotalPoints(targetProject) + earnedPoints;
         const ruleHit = evaluateRulesOnQuickAction(
           targetProject,
@@ -1076,8 +1111,10 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
         callOutcome === '訪問デモ' ||
         callOutcome === '来社デモ'
       ) {
-        nextTitle = `【${callOutcome}】実施・見積提案（予定日: ${targetDate}）`;
-        nextMemo = `${targetDate} に${callOutcome}を実施予定（+5p）。レセコン連携構成図と概算見積書を準備して臨む。`;
+        const effectiveTime = actionTime !== undefined ? actionTime.trim() : (targetProject?.demoTime || '');
+        const demoWhen = effectiveTime ? `${targetDate} ${effectiveTime}` : targetDate;
+        nextTitle = `【${callOutcome}】${demoWhen} 実施・見積提案`;
+        nextMemo = `🗓️ デモ予定日時: ${demoWhen}（${callOutcome} / +5p）。レセコン連携構成図と概算見積書を準備して臨む。`;
         nextDeadline = targetDate;
         nextPriority = '高';
       } else if (callOutcome === '訪問') {
@@ -1123,9 +1160,11 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
         nextDeadline = format(addDays(new Date(), 2), 'yyyy-MM-dd');
         nextPriority = '高';
       } else if (callOutcome === '面談設定') {
-        nextTitle = '見積書・レセコン連動構成案・補助金シミュレーションの提出';
-        nextMemo = '面談・商談設定済。決裁者（院長）向けの最終提案資料を準備。';
-        nextDeadline = format(addDays(new Date(), 1), 'yyyy-MM-dd');
+        const effectiveTime = actionTime !== undefined ? actionTime.trim() : (targetProject?.demoTime || '');
+        const demoWhen = effectiveTime ? `${targetDate} ${effectiveTime}` : targetDate;
+        nextTitle = `【面談・商談】${demoWhen} 見積・レセコン提案`;
+        nextMemo = `🗓️ 面談予定日時: ${demoWhen}。決裁者（院長）向けの最終提案資料を準備。`;
+        nextDeadline = targetDate;
         nextPriority = '高';
       } else {
         nextTitle = '資料到着確認のフォローコール';
@@ -1221,6 +1260,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
         let nextMemo = p.memo || '';
         let nextInitialEmailDate = p.initialEmailDate;
         let nextDemoDate = p.demoDate;
+        let nextDemoTime = p.demoTime;
         let nextEstimateDate = p.estimateSentDate;
         let nextConsultDate = p.consultEmailDate;
         let nextFollowupDate = p.followupEmailDate;
@@ -1255,6 +1295,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
           }
           if (targetStageIdx < 2) {
             nextDemoDate = undefined;
+            nextDemoTime = undefined;
             nextMemo = nextMemo.replace(/\s*\|\s*面談日:\s*[^|]+/g, '');
           }
           if (targetStageIdx < 1) {
@@ -1331,6 +1372,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
           probability: nextProb,
           initialEmailDate: nextInitialEmailDate,
           demoDate: nextDemoDate,
+          demoTime: nextDemoTime,
           estimateSentDate: nextEstimateDate,
           consultEmailDate: nextConsultDate,
           followupEmailDate: nextFollowupDate,

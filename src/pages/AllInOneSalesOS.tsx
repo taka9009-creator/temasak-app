@@ -58,6 +58,8 @@ import {
   ACTION_POINT_RULES,
   SALES_PROGRESS_FLOW,
   CASHLESS_PAYMENT_CATEGORIES,
+  SUBSIDY_ROUNDS,
+  extractProjectDemoInfo,
   getProjectSpecAndGateSummary,
   getClinicTotalPoints,
   normalizeProgressStage,
@@ -108,12 +110,17 @@ export default function AllInOneSalesOS() {
   const [emlParseErr, setEmlParseErr] = useState('');
   const emlFileInputRef = React.useRef<HTMLInputElement>(null);
 
-  // 全アクション共通：実施日選択ピッカー状態
+  // 全アクション共通：実施日・時刻・補助金回選択ピッカー状態
   const [activeDemoPicker, setActiveDemoPicker] = useState<{
     projectId: string;
     demoType: QuickCallOutcome;
     date: string;
+    time: string;
+    subsidyRound: string;
   } | null>(null);
+
+  // kz送客枠のデジタル化・AI導入補助金 公募回フィルタ（1次〜8次）
+  const [kzRoundFilter, setKzRoundFilter] = useState<string>('all');
 
   // アーカイブ（失注）理由選択ピッカー状態
   const [activeArchivePicker, setActiveArchivePicker] = useState<{
@@ -324,21 +331,9 @@ export default function AllInOneSalesOS() {
   const totalPointsToday = useMemo(() => pointLogs.reduce((acc, item) => acc + item.pts, 0), [pointLogs]);
   const ptProgressPct = Math.min(100, Math.round((totalPointsToday / DAILY_PT_Goal) * 100));
 
-  // 各案件のデモ情報（種別・日付）抽出ヘルパー
-  const extractDemoInfo = (p: Project): { type: string; date: string } | null => {
-    if (p.demoDate) {
-      return { type: p.demoType || '面談・デモ', date: p.demoDate };
-    }
-    const memo = p.memo || '';
-    const matchWithKind = memo.match(/面談日:\s*([0-9-]+)\(([^)]+)\)/);
-    if (matchWithKind) {
-      return { date: matchWithKind[1], type: matchWithKind[2] };
-    }
-    const matchSimple = memo.match(/面談日:\s*([0-9-]+)/);
-    if (matchSimple) {
-      return { date: matchSimple[1], type: '面談・デモ' };
-    }
-    return null;
+  // 各案件のデモ情報（種別・日付・時間）抽出ヘルパー
+  const extractDemoInfo = (p: Project): { type: string; date: string; time?: string } | null => {
+    return extractProjectDemoInfo(p);
   };
 
   // 各案件の架電・進行ステータス分類ヘルパー
@@ -703,6 +698,30 @@ export default function AllInOneSalesOS() {
     [projects, areaFilter, selectedMonth, searchQuery, sortMode]
   );
 
+  const kzRoundCounts = useMemo(() => {
+    const counts: Record<string, number> = { all: kzClinicProjects.length, unset: 0 };
+    SUBSIDY_ROUNDS.forEach(r => {
+      counts[r] = 0;
+    });
+    kzClinicProjects.forEach(p => {
+      const r = p.pipelineMap?.subsidyRound || '';
+      if (r && r in counts) {
+        counts[r] += 1;
+      } else {
+        counts.unset += 1;
+      }
+    });
+    return counts;
+  }, [kzClinicProjects]);
+
+  const filteredKzClinicProjects = useMemo(() => {
+    if (kzRoundFilter === 'all') return kzClinicProjects;
+    if (kzRoundFilter === 'unset') {
+      return kzClinicProjects.filter(p => !p.pipelineMap?.subsidyRound);
+    }
+    return kzClinicProjects.filter(p => p.pipelineMap?.subsidyRound === kzRoundFilter);
+  }, [kzClinicProjects, kzRoundFilter]);
+
   // 3. 🏢 BtoB ディーラー・パートナー企業リスト（別枠）
   const btobFilteredProjects = useMemo(
     () => filteredProjects.filter(p => isBtoBDealerProject(p)),
@@ -738,27 +757,31 @@ export default function AllInOneSalesOS() {
   const handleOneClickRecord = (
     p: Project,
     outcome: QuickCallOutcome,
-    actionDate?: string
+    actionDate?: string,
+    actionTime?: string,
+    subsidyRound?: string
   ) => {
     const pts = ACTION_POINT_RULES[outcome] ?? 1;
     const nextClinicPts = getClinicTotalPoints(p) + pts;
 
-    recordQuickCallResult(p.id, outcome, undefined, actionDate);
+    recordQuickCallResult(p.id, outcome, undefined, actionDate, actionTime, subsidyRound);
 
+    const timePart = actionTime ? ` ${actionTime}` : '';
+    const dateTimeBracket = `${actionDate || '日付確定'}${timePart}`;
     const ptMap: Record<string, { pts: number; label: string }> = {
       '会話': { pts: 3, label: '架電: 会話 (+3p)' },
       '不在': { pts: 1, label: '架電: 不在 (+1p)' },
       '折返待ち': { pts: 1, label: '架電: 折返待ち (+1p)' },
       '初動メール': { pts: 5, label: '初動メール送付 (+5p)' },
       '見積書送付': { pts: 5, label: '見積書送付 (+5p)' },
-      'オンラインデモ': { pts: 5, label: `オンラインデモ決定 [${actionDate || '日付確定'}] (+5p)` },
-      '訪問デモ': { pts: 5, label: `訪問デモ決定 [${actionDate || '日付確定'}] (+5p)` },
-      '来社デモ': { pts: 5, label: `来社デモ決定 [${actionDate || '日付確定'}] (+5p)` },
+      'オンラインデモ': { pts: 5, label: `オンラインデモ決定 [${dateTimeBracket}] (+5p)` },
+      '訪問デモ': { pts: 5, label: `訪問デモ決定 [${dateTimeBracket}] (+5p)` },
+      '来社デモ': { pts: 5, label: `来社デモ決定 [${dateTimeBracket}] (+5p)` },
       '訪問': { pts: 3, label: 'クリニック現地訪問 (+3p)' },
       'ポスティング': { pts: 2, label: 'ポスティング実施 (+2p)' },
       '相談メール': { pts: 3, label: '相談メール送付 (+3p)' },
       '後追いメール': { pts: 2, label: '後追いメール送付 (+2p)' },
-      'kz送客': { pts: 5, label: '💰 kz送客・補助金コンサル送客 (+5p)' },
+      'kz送客': { pts: 5, label: `💰 kz送客${subsidyRound ? `[${subsidyRound}]` : ''} (+5p)` },
       '受注': { pts: 10, label: '🎉 受注確定！ (+10p)' },
       '面談設定': { pts: 5, label: '面談・実機デモ設定達成！ (+5p)' },
       '資料送付': { pts: 2, label: '資料送付 (+2p)' }
@@ -766,7 +789,7 @@ export default function AllInOneSalesOS() {
 
     const info = ptMap[outcome] || { pts, label: `${outcome} (+${pts}p)` };
     addPoint(p.clinicName, info.label, info.pts);
-    const dateMsg = actionDate ? `（日付: ${actionDate}）` : '';
+    const dateMsg = actionDate ? `（日時: ${actionDate}${timePart}）` : '';
 
     const stageMap: Partial<Record<QuickCallOutcome, string>> = {
       '初動メール': '初動',
@@ -815,11 +838,14 @@ export default function AllInOneSalesOS() {
       actionType === '来社デモ';
 
     let defaultDate = todayStr;
+    let defaultTime = '';
     if (activeDemoPicker && activeDemoPicker.projectId === p.id && activeDemoPicker.date) {
       defaultDate = activeDemoPicker.date;
+      defaultTime = activeDemoPicker.time;
     } else if (isDemo) {
       const existingDemo = extractDemoInfo(p);
       defaultDate = existingDemo?.date || todayStr;
+      defaultTime = existingDemo?.time || p.demoTime || '';
     } else if (actionType === '初動メール' && p.initialEmailDate) {
       defaultDate = p.initialEmailDate;
     } else if (actionType === '見積書送付' && p.estimateSentDate) {
@@ -841,18 +867,30 @@ export default function AllInOneSalesOS() {
     setActiveDemoPicker({
       projectId: p.id,
       demoType: actionType,
-      date: defaultDate
+      date: defaultDate,
+      time: defaultTime,
+      subsidyRound: p.pipelineMap?.subsidyRound || ''
     });
   };
 
-  // アクション＋実施日の確定ハンドラ
+  // アクション＋実施日時・補助金回の確定ハンドラ
   const confirmDemoWithDate = (p: Project) => {
     if (!activeDemoPicker || activeDemoPicker.projectId !== p.id) return;
     if (!activeDemoPicker.date) {
       alert('実施日を選択してください。');
       return;
     }
-    handleOneClickRecord(p, activeDemoPicker.demoType, activeDemoPicker.date);
+    const isDemo =
+      activeDemoPicker.demoType === 'オンラインデモ' ||
+      activeDemoPicker.demoType === '訪問デモ' ||
+      activeDemoPicker.demoType === '来社デモ';
+    handleOneClickRecord(
+      p,
+      activeDemoPicker.demoType,
+      activeDemoPicker.date,
+      isDemo ? activeDemoPicker.time : undefined,
+      activeDemoPicker.demoType === 'kz送客' ? activeDemoPicker.subsidyRound : undefined
+    );
     setActiveDemoPicker(null);
   };
 
@@ -2622,7 +2660,7 @@ ${isNewOpen ? '【新規ご開業向けの特別サポート】\nご開業前の
             borderColor: '#22d3ee',
             accentColor: '#0e7490',
             unit: '件',
-            list: kzClinicProjects
+            list: filteredKzClinicProjects
           },
           {
             id: 'clinic_won' as const,
@@ -2777,6 +2815,52 @@ ${isNewOpen ? '【新規ご開業向けの特別サポート】\nご開業前の
                   </div>
                 )}
               </div>
+
+              {/* 💰 kz送客枠専用：デジタル化・AI導入補助金 公募回（1次〜8次）区分フィルタ */}
+              {section.id === 'clinic_kz' && (
+                <div
+                  style={{
+                    backgroundColor: '#ffffff',
+                    border: '1px solid #a5f3fc',
+                    borderRadius: '0.7rem',
+                    padding: '0.6rem 0.85rem',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '0.35rem',
+                    flexWrap: 'wrap'
+                  }}
+                >
+                  <span style={{ fontSize: '0.75rem', fontWeight: 900, color: '#0e7490', marginRight: '0.2rem' }}>
+                    🏛️ デジタル化・AI導入補助金（1次〜8次）区分:
+                  </span>
+                  {[
+                    { id: 'all', label: `すべて (${kzRoundCounts.all})` },
+                    ...SUBSIDY_ROUNDS.map(r => ({ id: r, label: `${r} (${kzRoundCounts[r] || 0})` })),
+                    { id: 'unset', label: `回未設定 (${kzRoundCounts.unset || 0})` }
+                  ].map(tab => {
+                    const active = kzRoundFilter === tab.id;
+                    return (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        onClick={() => setKzRoundFilter(tab.id)}
+                        style={{
+                          padding: '0.22rem 0.62rem',
+                          borderRadius: '999px',
+                          border: active ? '1.5px solid #0e7490' : '1px solid #cbd5e1',
+                          backgroundColor: active ? '#0e7490' : '#f8fafc',
+                          color: active ? '#ffffff' : '#334155',
+                          fontSize: '0.73rem',
+                          fontWeight: 800,
+                          cursor: 'pointer'
+                        }}
+                      >
+                        {tab.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
 
               {section.list.length === 0 && (
                 <div style={{
@@ -3053,6 +3137,7 @@ ${isNewOpen ? '【新規ご開業向けの特別サポート】\nご開業前の
                         }}
                       >
                         🗓️ {demoInfo.type}: {demoInfo.date}
+                        {demoInfo.time ? ` ${demoInfo.time}` : ''}
                       </span>
                     )}
 
@@ -3129,21 +3214,61 @@ ${isNewOpen ? '【新規ご開業向けの特別サポート】\nご開業前の
                     )}
 
                     {hasKzReferral && project.pipelineMap?.subsidyName !== '補助金なし（通常導入）' && (
-                      <span
-                        onClick={() => openDemoDatePicker(project, 'kz送客')}
-                        title="補助金利用案件：コンサルタント（kz）へ送客済（※補助金なし通常導入の場合は直接「受注」へ進めます）"
-                        style={{
-                          padding: '0.14rem 0.6rem',
-                          borderRadius: '0.3rem',
-                          backgroundColor: '#cffafe',
-                          color: '#0f766e',
-                          border: '1px solid #22d3ee',
-                          fontWeight: 900,
-                          cursor: 'pointer'
-                        }}
-                      >
-                        💰 kz送客済{project.kzReferralDate ? ` (${project.kzReferralDate.slice(5)})` : ''}
-                      </span>
+                      <>
+                        <span
+                          onClick={() => openDemoDatePicker(project, 'kz送客')}
+                          title="補助金利用案件：コンサルタント（kz）へ送客済（※補助金なし通常導入の場合は直接「受注」へ進めます）"
+                          style={{
+                            padding: '0.14rem 0.6rem',
+                            borderRadius: '0.3rem',
+                            backgroundColor: '#cffafe',
+                            color: '#0f766e',
+                            border: '1px solid #22d3ee',
+                            fontWeight: 900,
+                            cursor: 'pointer'
+                          }}
+                        >
+                          💰 kz送客済
+                          {project.pipelineMap?.subsidyRound
+                            ? `【デジタル化AI ${project.pipelineMap.subsidyRound}】`
+                            : ''}
+                          {project.kzReferralDate ? ` (${project.kzReferralDate.slice(5)})` : ''}
+                        </span>
+                        <select
+                          value={project.pipelineMap?.subsidyRound || ''}
+                          onClick={e => e.stopPropagation()}
+                          onChange={e => {
+                            const nextRound = e.target.value;
+                            updateProject(project.id, {
+                              pipelineMap: {
+                                ...(project.pipelineMap || {}),
+                                subsidyRound: nextRound as any
+                              }
+                            });
+                            triggerToast(
+                              `🏛️ 「${project.clinicName}」のデジタル化・AI導入補助金を「${nextRound || '回未設定'}」に分けました`
+                            );
+                          }}
+                          title="デジタル化・AI導入補助金の公募回（1次〜8次）を変更"
+                          style={{
+                            padding: '0.12rem 0.45rem',
+                            borderRadius: '0.3rem',
+                            border: '1px solid #06b6d4',
+                            backgroundColor: '#f0fdfa',
+                            color: '#0e7490',
+                            fontSize: '0.73rem',
+                            fontWeight: 800,
+                            cursor: 'pointer'
+                          }}
+                        >
+                          <option value="">回未設定 (1〜8次)</option>
+                          {SUBSIDY_ROUNDS.map(r => (
+                            <option key={r} value={r}>
+                              デジタル化AI {r}
+                            </option>
+                          ))}
+                        </select>
+                      </>
                     )}
 
                     {hasOrder && (
@@ -3407,6 +3532,28 @@ ${isNewOpen ? '【新規ご開業向けの特別サポート】\nご開業前の
                     <div style={{ fontSize: '0.88rem', fontWeight: 800, color: '#0f172a', lineHeight: 1.35 }}>
                       {nextAct ? nextAct.title : 'フォローアップ完了'}
                     </div>
+                    {demoInfo && (currentProgressStage === 'デモ' || nextAct?.deadline === demoInfo.date) && (
+                      <div
+                        style={{
+                          marginTop: '0.32rem',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '0.3rem',
+                          padding: '0.16rem 0.55rem',
+                          borderRadius: '0.35rem',
+                          backgroundColor: '#ede9fe',
+                          border: '1px solid #c4b5fd',
+                          color: '#5b21b6',
+                          fontSize: '0.74rem',
+                          fontWeight: 900
+                        }}
+                      >
+                        <span>
+                          🗓️ デモ予定: {demoInfo.date}
+                          {demoInfo.time ? ` ${demoInfo.time}` : ''}（{demoInfo.type}）
+                        </span>
+                      </div>
+                    )}
                     {!isArchived && nextAct && (() => {
                       const todayStr = format(new Date(), 'yyyy-MM-dd');
                       const isTodayOrOverdue = !!nextAct.deadline && nextAct.deadline.slice(0, 10) <= todayStr;
@@ -4381,128 +4528,277 @@ ${isNewOpen ? '【新規ご開業向けの特別サポート】\nご開業前の
                 </div>
               )}
 
-              {/* 全11アクション共通：実施日を選択（今日 / 明日 / +3日後 / +1週間後）インライン入力バー */}
-              {isDemoPickerOpenForThis && activeDemoPicker && (
-                <div style={{
-                  backgroundColor: '#ecfdf5',
-                  borderTop: '2px solid #10b981',
-                  padding: '0.65rem 1.25rem',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  flexWrap: 'wrap',
-                  gap: '0.65rem'
-                }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-                    <span style={{
-                      backgroundColor: '#059669',
-                      color: '#ffffff',
-                      fontSize: '0.76rem',
-                      fontWeight: 800,
-                      padding: '0.22rem 0.65rem',
-                      borderRadius: '0.35rem'
-                    }}>
-                      📅 {activeDemoPicker.demoType}（+{ACTION_POINT_RULES[activeDemoPicker.demoType] ?? 1}p）
-                    </span>
-                    <span style={{ fontSize: '0.82rem', fontWeight: 700, color: '#065f46' }}>
-                      実施日を選択:
-                    </span>
-                    <input
-                      type="date"
-                      value={activeDemoPicker.date}
-                      onChange={e =>
-                        setActiveDemoPicker(prev =>
-                          prev ? { ...prev, date: e.target.value } : null
-                        )
-                      }
-                      style={{
-                        padding: '0.35rem 0.6rem',
-                        borderRadius: '0.4rem',
-                        border: '1px solid #059669',
-                        fontSize: '0.85rem',
-                        fontWeight: 700,
-                        backgroundColor: '#ffffff',
-                        color: '#0f172a'
-                      }}
-                    />
+              {/* 全11アクション共通：実施日時（日付＋時間）・補助金回 記入バー */}
+              {isDemoPickerOpenForThis && activeDemoPicker && (() => {
+                const isDemoOutcome =
+                  activeDemoPicker.demoType === 'オンラインデモ' ||
+                  activeDemoPicker.demoType === '訪問デモ' ||
+                  activeDemoPicker.demoType === '来社デモ';
+                const isKzOutcome = activeDemoPicker.demoType === 'kz送客';
 
-                    {[
-                      { label: '今日', offset: 0 },
-                      { label: '明日', offset: 1 },
-                      { label: '+3日後', offset: 3 },
-                      { label: '+1週間後', offset: 7 }
-                    ].map(preset => {
-                      const dStr = format(addDays(new Date(), preset.offset), 'yyyy-MM-dd');
-                      return (
-                        <button
-                          key={preset.label}
-                          type="button"
-                          onClick={() =>
+                return (
+                  <div style={{
+                    backgroundColor: isDemoOutcome ? '#f5f3ff' : isKzOutcome ? '#ecfeff' : '#ecfdf5',
+                    borderTop: `2px solid ${isDemoOutcome ? '#7c3aed' : isKzOutcome ? '#0891b2' : '#10b981'}`,
+                    padding: '0.75rem 1.25rem',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '0.55rem'
+                  }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.65rem' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                        <span style={{
+                          backgroundColor: isDemoOutcome ? '#7c3aed' : isKzOutcome ? '#0e7490' : '#059669',
+                          color: '#ffffff',
+                          fontSize: '0.76rem',
+                          fontWeight: 800,
+                          padding: '0.22rem 0.65rem',
+                          borderRadius: '0.35rem'
+                        }}>
+                          📅 {activeDemoPicker.demoType}（+{ACTION_POINT_RULES[activeDemoPicker.demoType] ?? 1}p）
+                        </span>
+
+                        {isDemoOutcome && (
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.28rem', flexWrap: 'wrap' }}>
+                            {(['オンラインデモ', '訪問デモ', '来社デモ'] as const).map(kind => {
+                              const selected = activeDemoPicker.demoType === kind;
+                              return (
+                                <button
+                                  key={kind}
+                                  type="button"
+                                  onClick={() =>
+                                    setActiveDemoPicker(prev => (prev ? { ...prev, demoType: kind } : null))
+                                  }
+                                  style={{
+                                    padding: '0.22rem 0.55rem',
+                                    borderRadius: '0.35rem',
+                                    border: selected ? '1.5px solid #6d28d9' : '1px solid #cbd5e1',
+                                    backgroundColor: selected ? '#6d28d9' : '#ffffff',
+                                    color: selected ? '#ffffff' : '#475569',
+                                    fontSize: '0.72rem',
+                                    fontWeight: 800,
+                                    cursor: 'pointer'
+                                  }}
+                                >
+                                  {kind === 'オンラインデモ' ? '💻 ' : kind === '訪問デモ' ? '🚗 ' : '🏢 '}
+                                  {kind}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+
+                        <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#0f172a' }}>
+                          日付:
+                        </span>
+                        <input
+                          type="date"
+                          value={activeDemoPicker.date}
+                          onChange={e =>
                             setActiveDemoPicker(prev =>
-                              prev ? { ...prev, date: dStr } : null
+                              prev ? { ...prev, date: e.target.value } : null
                             )
                           }
                           style={{
-                            padding: '0.28rem 0.65rem',
-                            borderRadius: '0.35rem',
-                            border: activeDemoPicker.date === dStr ? '1px solid #047857' : '1px solid #a7f3d0',
-                            backgroundColor: activeDemoPicker.date === dStr ? '#047857' : '#ffffff',
-                            color: activeDemoPicker.date === dStr ? '#ffffff' : '#065f46',
-                            fontSize: '0.76rem',
+                            padding: '0.35rem 0.6rem',
+                            borderRadius: '0.4rem',
+                            border: '1px solid #059669',
+                            fontSize: '0.85rem',
+                            fontWeight: 700,
+                            backgroundColor: '#ffffff',
+                            color: '#0f172a'
+                          }}
+                        />
+
+                        {[
+                          { label: '今日', offset: 0 },
+                          { label: '明日', offset: 1 },
+                          { label: '+3日後', offset: 3 },
+                          { label: '+1週間後', offset: 7 }
+                        ].map(preset => {
+                          const dStr = format(addDays(new Date(), preset.offset), 'yyyy-MM-dd');
+                          return (
+                            <button
+                              key={preset.label}
+                              type="button"
+                              onClick={() =>
+                                setActiveDemoPicker(prev =>
+                                  prev ? { ...prev, date: dStr } : null
+                                )
+                              }
+                              style={{
+                                padding: '0.28rem 0.65rem',
+                                borderRadius: '0.35rem',
+                                border: activeDemoPicker.date === dStr ? '1px solid #047857' : '1px solid #a7f3d0',
+                                backgroundColor: activeDemoPicker.date === dStr ? '#047857' : '#ffffff',
+                                color: activeDemoPicker.date === dStr ? '#ffffff' : '#065f46',
+                                fontSize: '0.76rem',
+                                fontWeight: 800,
+                                cursor: 'pointer'
+                              }}
+                            >
+                              {preset.label}
+                            </button>
+                          );
+                        })}
+
+                        {isDemoOutcome && (
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
+                            <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#5b21b6' }}>
+                              時間:
+                            </span>
+                            <input
+                              type="time"
+                              step={300}
+                              value={activeDemoPicker.time}
+                              onChange={e =>
+                                setActiveDemoPicker(prev =>
+                                  prev ? { ...prev, time: e.target.value } : null
+                                )
+                              }
+                              style={{
+                                padding: '0.33rem 0.55rem',
+                                borderRadius: '0.4rem',
+                                border: '1.5px solid #7c3aed',
+                                fontSize: '0.86rem',
+                                fontWeight: 800,
+                                backgroundColor: '#ffffff',
+                                color: '#0f172a'
+                              }}
+                            />
+                            {['10:00', '12:30', '13:00', '13:30', '14:00', '15:00', '17:00', '18:30'].map(tOpt => (
+                              <button
+                                key={tOpt}
+                                type="button"
+                                onClick={() =>
+                                  setActiveDemoPicker(prev =>
+                                    prev ? { ...prev, time: tOpt } : null
+                                  )
+                                }
+                                style={{
+                                  padding: '0.22rem 0.5rem',
+                                  borderRadius: '0.35rem',
+                                  border: activeDemoPicker.time === tOpt ? '1px solid #6d28d9' : '1px solid #ddd6fe',
+                                  backgroundColor: activeDemoPicker.time === tOpt ? '#6d28d9' : '#ffffff',
+                                  color: activeDemoPicker.time === tOpt ? '#ffffff' : '#5b21b6',
+                                  fontSize: '0.73rem',
+                                  fontWeight: 800,
+                                  cursor: 'pointer'
+                                }}
+                              >
+                                {tOpt}
+                              </button>
+                            ))}
+                            {activeDemoPicker.time && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setActiveDemoPicker(prev => (prev ? { ...prev, time: '' } : null))
+                                }
+                                style={{
+                                  padding: '0.22rem 0.5rem',
+                                  borderRadius: '0.35rem',
+                                  border: '1px solid #cbd5e1',
+                                  backgroundColor: '#ffffff',
+                                  color: '#64748b',
+                                  fontSize: '0.72rem',
+                                  fontWeight: 700,
+                                  cursor: 'pointer'
+                                }}
+                              >
+                                時間クリア
+                              </button>
+                            )}
+                          </div>
+                        )}
+                      </div>
+
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                        <button
+                          type="button"
+                          onClick={() => confirmDemoWithDate(project)}
+                          style={{
+                            padding: '0.42rem 0.95rem',
+                            borderRadius: '0.45rem',
+                            border: 'none',
+                            backgroundColor: isDemoOutcome ? '#7c3aed' : isKzOutcome ? '#0e7490' : '#059669',
+                            color: '#ffffff',
+                            fontSize: '0.82rem',
                             fontWeight: 800,
-                            cursor: 'pointer'
+                            cursor: 'pointer',
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '0.3rem',
+                            boxShadow: '0 2px 6px rgba(5, 150, 105, 0.3)'
                           }}
                         >
-                          {preset.label}
+                          <Calendar size={14} />
+                          <span>
+                            {activeDemoPicker.date}
+                            {isDemoOutcome && activeDemoPicker.time ? ` ${activeDemoPicker.time}` : ''}
+                            {' '}で「{activeDemoPicker.demoType} (+{ACTION_POINT_RULES[activeDemoPicker.demoType] ?? 1}p)」を記録
+                            {isDemoOutcome ? '（カレンダー・次にやることに反映）' : ''}
+                          </span>
                         </button>
-                      );
-                    })}
-                  </div>
 
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-                    <button
-                      type="button"
-                      onClick={() => confirmDemoWithDate(project)}
-                      style={{
-                        padding: '0.42rem 0.95rem',
-                        borderRadius: '0.45rem',
-                        border: 'none',
-                        backgroundColor: '#059669',
-                        color: '#ffffff',
-                        fontSize: '0.82rem',
-                        fontWeight: 800,
-                        cursor: 'pointer',
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '0.3rem',
-                        boxShadow: '0 2px 6px rgba(5, 150, 105, 0.3)'
-                      }}
-                    >
-                      <Calendar size={14} />
-                      <span>
-                        {activeDemoPicker.date} で「{activeDemoPicker.demoType} (+{ACTION_POINT_RULES[activeDemoPicker.demoType] ?? 1}p)」を記録
-                      </span>
-                    </button>
+                        <button
+                          type="button"
+                          onClick={() => setActiveDemoPicker(null)}
+                          style={{
+                            padding: '0.35rem 0.5rem',
+                            borderRadius: '0.4rem',
+                            border: '1px solid #cbd5e1',
+                            backgroundColor: '#ffffff',
+                            color: '#64748b',
+                            cursor: 'pointer',
+                            display: 'flex',
+                            alignItems: 'center'
+                          }}
+                        >
+                          <X size={14} />
+                        </button>
+                      </div>
+                    </div>
 
-                    <button
-                      type="button"
-                      onClick={() => setActiveDemoPicker(null)}
-                      style={{
-                        padding: '0.35rem 0.5rem',
-                        borderRadius: '0.4rem',
-                        border: '1px solid #cbd5e1',
-                        backgroundColor: '#ffffff',
-                        color: '#64748b',
-                        cursor: 'pointer',
-                        display: 'flex',
-                        alignItems: 'center'
-                      }}
-                    >
-                      <X size={14} />
-                    </button>
+                    {isKzOutcome && (
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.38rem', flexWrap: 'wrap', paddingTop: '0.25rem', borderTop: '1px dashed #a5f3fc' }}>
+                        <span style={{ fontSize: '0.76rem', fontWeight: 900, color: '#0e7490' }}>
+                          🏛️ デジタル化・AI導入補助金 申請回（1次〜8次）:
+                        </span>
+                        {[
+                          { id: '', label: '未設定' },
+                          ...SUBSIDY_ROUNDS.map(r => ({ id: r, label: r }))
+                        ].map(rOpt => {
+                          const selected = (activeDemoPicker.subsidyRound || '') === rOpt.id;
+                          return (
+                            <button
+                              key={rOpt.label}
+                              type="button"
+                              onClick={() =>
+                                setActiveDemoPicker(prev =>
+                                  prev ? { ...prev, subsidyRound: rOpt.id } : null
+                                )
+                              }
+                              style={{
+                                padding: '0.22rem 0.6rem',
+                                borderRadius: '999px',
+                                border: selected ? '1.5px solid #0e7490' : '1px solid #a5f3fc',
+                                backgroundColor: selected ? '#0e7490' : '#ffffff',
+                                color: selected ? '#ffffff' : '#0f766e',
+                                fontSize: '0.74rem',
+                                fontWeight: 800,
+                                cursor: 'pointer'
+                              }}
+                            >
+                              {rOpt.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
                   </div>
-                </div>
-              )}
+                );
+              })()}
 
               {/* アーカイブ（失注）理由の選択バー（他社導入・金銭面・その他） */}
               {isArchivePickerOpenForThis && activeArchivePicker && (

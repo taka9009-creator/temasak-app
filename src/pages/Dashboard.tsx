@@ -26,7 +26,7 @@ import { ja } from 'date-fns/locale';
 import { useProjects } from '../context/ProjectContext';
 import { useNotifications } from '../context/NotificationContext';
 import ProjectDetailsPanel from '../components/ProjectDetailsPanel';
-import { normalizeProgressStage, getProjectSpecAndGateSummary } from '../types';
+import { normalizeProgressStage, getProjectSpecAndGateSummary, extractProjectDemoInfo } from '../types';
 import type { NextAction, Project } from '../types';
 
 type DashboardTab = 'today' | 'all_next' | 'alerts' | 'schedule';
@@ -230,18 +230,28 @@ export default function Dashboard() {
     return list.sort((a, b) => b.sortWeight - a.sortWeight);
   }, [activeProjects, notifSettings, today]);
 
-  // 現調・設置スケジュール
+  // デモ・現調・設置スケジュール
   const scheduledProjects = useMemo(() => {
+    const todayIso = format(new Date(), 'yyyy-MM-dd');
     return activeProjects
-      .filter(p => !!(p.surveyDate || p.installationDate))
+      .filter(p => {
+        if (p.surveyDate || p.installationDate) return true;
+        const demo = extractProjectDemoInfo(p);
+        if (!demo) return false;
+        return normalizeProgressStage(p) === 'デモ' || demo.date >= todayIso;
+      })
       .sort((a, b) => {
         // 「済」は下にまとめ、未完了を直近順で上に表示
         const doneA = a.pipelineMap?.scheduleCompleted ? 1 : 0;
         const doneB = b.pipelineMap?.scheduleCompleted ? 1 : 0;
         if (doneA !== doneB) return doneA - doneB;
-        const dA = a.installationDate || a.surveyDate || '9999-12-31';
-        const dB = b.installationDate || b.surveyDate || '9999-12-31';
-        return dA.localeCompare(dB);
+        const demoA = extractProjectDemoInfo(a);
+        const demoB = extractProjectDemoInfo(b);
+        const dA = a.installationDate || a.surveyDate || demoA?.date || '9999-12-31';
+        const dB = b.installationDate || b.surveyDate || demoB?.date || '9999-12-31';
+        const cmp = dA.localeCompare(dB);
+        if (cmp !== 0) return cmp;
+        return (demoA?.time || '99:99').localeCompare(demoB?.time || '99:99');
       });
   }, [activeProjects]);
 
@@ -503,6 +513,17 @@ export default function Dashboard() {
             {/* クイック連絡情報 */}
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap', marginTop: '0.35rem', fontSize: '0.75rem', color: '#64748b' }}>
               <span>📅 期限: <strong>{action.deadline}</strong></span>
+              {(() => {
+                const demoInfo = extractProjectDemoInfo(project);
+                if (!demoInfo || (normalizeProgressStage(project) !== 'デモ' && action.deadline !== demoInfo.date)) {
+                  return null;
+                }
+                return (
+                  <span style={{ backgroundColor: '#ede9fe', color: '#5b21b6', border: '1px solid #c4b5fd', borderRadius: '0.35rem', padding: '0.1rem 0.45rem', fontWeight: 800 }}>
+                    🗓️ デモ日時: {demoInfo.date}{demoInfo.time ? ` ${demoInfo.time}` : ''} ({demoInfo.type})
+                  </span>
+                );
+              })()}
               {project.phone && (
                 <a
                   href={`tel:${project.phone}`}
@@ -1136,9 +1157,9 @@ export default function Dashboard() {
           },
           {
             id: 'schedule' as DashboardTab,
-            title: '📅 現調・設置予定',
+            title: '📅 デモ・現調・設置予定',
             count: pendingScheduleCount,
-            sub: '日程設定済みの案件を日付順表示',
+            sub: 'デモ日時・現調・設置予定を日付順表示',
             color: '#0f766e',
             activeBg: '#ecfeff',
             activeBd: '#0891b2'
@@ -1309,6 +1330,19 @@ export default function Dashboard() {
                     <div style={{ fontSize: '0.84rem', fontWeight: 700, color: nextAct ? '#1e3a8a' : '#94a3b8', marginTop: '0.2rem' }}>
                       {nextAct ? `🎯 ${nextAct.title}` : '未設定（下のボタンから設定できます）'}
                     </div>
+                    {(() => {
+                      const demoInfo = extractProjectDemoInfo(project);
+                      if (!demoInfo || (normalizeProgressStage(project) !== 'デモ' && nextAct?.deadline !== demoInfo.date)) {
+                        return null;
+                      }
+                      return (
+                        <div style={{ marginTop: '0.25rem' }}>
+                          <span style={{ fontSize: '0.73rem', fontWeight: 800, backgroundColor: '#ede9fe', color: '#5b21b6', border: '1px solid #c4b5fd', padding: '0.12rem 0.5rem', borderRadius: '0.35rem' }}>
+                            🗓️ デモ日時: {demoInfo.date}{demoInfo.time ? ` ${demoInfo.time}` : ''}（{demoInfo.type}）
+                          </span>
+                        </div>
+                      );
+                    })()}
                   </div>
 
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
@@ -1494,18 +1528,19 @@ export default function Dashboard() {
       {activeTab === 'schedule' && (
         <div className="card" style={{ padding: '1rem 1.25rem', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
           <h3 style={{ margin: 0, fontSize: '1.02rem', fontWeight: 900, color: '#0f766e', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-            <Clock size={18} color="#0891b2" /> 📅 現調・本体設置スケジュール（直近順）
+            <Clock size={18} color="#0891b2" /> 📅 デモ・現調・本体設置スケジュール（直近順）
           </h3>
 
           {scheduledProjects.length === 0 ? (
             <div style={{ padding: '2rem', textAlign: 'center', color: '#64748b', fontSize: '0.86rem' }}>
-              現在、現地調査日または設置日が設定されている案件はありません。
+              現在、デモ・現地調査日・設置日が設定されている案件はありません。
             </div>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
               {scheduledProjects.map(p => {
                 const gate = getProjectSpecAndGateSummary(p);
                 const stage = normalizeProgressStage(p);
+                const demoInfo = extractProjectDemoInfo(p);
                 const isDone = !!p.pipelineMap?.scheduleCompleted;
                 return (
                   <div
@@ -1529,6 +1564,11 @@ export default function Dashboard() {
                       {isDone && (
                         <span style={{ fontSize: '0.75rem', fontWeight: 900, backgroundColor: '#16a34a', color: '#ffffff', padding: '0.2rem 0.6rem', borderRadius: '999px' }}>
                           ✅ 済
+                        </span>
+                      )}
+                      {demoInfo && (
+                        <span style={{ fontSize: '0.75rem', fontWeight: 800, backgroundColor: '#f5f3ff', color: '#6d28d9', padding: '0.2rem 0.55rem', borderRadius: '0.35rem', border: '1px solid #c4b5fd' }}>
+                          💻 {demoInfo.type}: {demoInfo.date}{demoInfo.time ? ` ${demoInfo.time}` : ''}
                         </span>
                       )}
                       {p.surveyDate && (

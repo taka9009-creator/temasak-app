@@ -10,6 +10,8 @@ import {
   TEMASAK_TRIGGER_METHODS,
   TEMASAK_BMPOS_PC_OPTIONS,
   SUBSIDY_FRAME_OPTIONS,
+  SUBSIDY_ROUNDS,
+  extractProjectDemoInfo,
   getProjectSpecAndGateSummary,
   getClinicTotalPoints,
   inferActivityPoints,
@@ -158,7 +160,7 @@ export default function ProjectDetailsPanel({
   const [inlineAiSettings, setInlineAiSettings] = useState(getAISettings);
   const [promptSavedToast, setPromptSavedToast] = useState<string | null>(null);
   const { masterData } = useMasterData();
-  const { deleteProject } = useProjects();
+  const { deleteProject, upsertProjectNextAction } = useProjects();
 
   // 「これまでの活動」の修正・削除・新規追加用 state
   const [editingActivityId, setEditingActivityId] = useState<string | null>(null);
@@ -194,6 +196,10 @@ export default function ProjectDetailsPanel({
   const [probability, setProbability] = useState<string>('未設定');
   const [director, setDirector] = useState('');
   const [department, setDepartment] = useState('');
+  const [demoTypeState, setDemoTypeState] = useState<'オンラインデモ' | '訪問デモ' | '来社デモ'>('オンラインデモ');
+  const [demoDateState, setDemoDateState] = useState('');
+  const [demoTimeState, setDemoTimeState] = useState('');
+  const [demoSaveMsg, setDemoSaveMsg] = useState<string | null>(null);
 
   // EML直接取込ステート
   const [isEmlDragOverPanel, setIsEmlDragOverPanel] = useState(false);
@@ -257,6 +263,14 @@ export default function ProjectDetailsPanel({
     setProbability(project.probability || '未設定');
     setDirector(project.pipelineMap?.director || project.contactPerson || '');
     setDepartment(project.pipelineMap?.department || project.clinicType || '');
+    const parsedDemo = extractProjectDemoInfo(project);
+    setDemoTypeState(
+      (project.demoType as 'オンラインデモ' | '訪問デモ' | '来社デモ') ||
+        (parsedDemo?.type === '訪問デモ' || parsedDemo?.type === '来社デモ' ? parsedDemo.type : 'オンラインデモ')
+    );
+    setDemoDateState(parsedDemo?.date || project.demoDate || '');
+    setDemoTimeState(parsedDemo?.time || project.demoTime || '');
+    setDemoSaveMsg(null);
 
     // キャッシュレス導入状況の復元
     const pm = project.pipelineMap || {};
@@ -1161,6 +1175,164 @@ ${(project.activities || []).map(a => {
                 <span style={{ fontSize: '0.75rem', color: '#64748b' }}>
                   ※変更すると即座に案件カンバン・リストに反映されます
                 </span>
+              </div>
+
+              {/* 🗓️ デモ・面談の日付と時間（記入式・カレンダー＆次にやること連動） */}
+              <div
+                className="card"
+                style={{
+                  padding: '0.95rem 1rem',
+                  marginBottom: '1rem',
+                  border: '1.5px solid #c4b5fd',
+                  backgroundColor: '#f5f3ff'
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.4rem', marginBottom: '0.6rem' }}>
+                  <strong style={{ fontSize: '0.88rem', color: '#5b21b6', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                    <Calendar size={16} color="#7c3aed" /> 🗓️ デモ・面談の日付と時間（カレンダー＆次にやること自動連動）
+                  </strong>
+                  {demoDateState && (
+                    <span style={{ fontSize: '0.74rem', fontWeight: 800, color: '#6d28d9', backgroundColor: '#ffffff', padding: '0.15rem 0.55rem', borderRadius: '999px', border: '1px solid #ddd6fe' }}>
+                      予定: {demoDateState}{demoTimeState ? ` ${demoTimeState}` : ''}（{demoTypeState}）
+                    </span>
+                  )}
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '0.6rem', marginBottom: '0.55rem' }}>
+                  <div>
+                    <label style={{ fontSize: '0.73rem', fontWeight: 800, color: '#4c1d95', display: 'block', marginBottom: '0.2rem' }}>
+                      デモ種別
+                    </label>
+                    <select
+                      className="mock-input"
+                      style={{ marginTop: 0, backgroundColor: '#ffffff' }}
+                      value={demoTypeState}
+                      onChange={e => setDemoTypeState(e.target.value as 'オンラインデモ' | '訪問デモ' | '来社デモ')}
+                    >
+                      <option value="オンラインデモ">💻 オンラインデモ</option>
+                      <option value="訪問デモ">🚗 訪問デモ</option>
+                      <option value="来社デモ">🏢 来社デモ</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label style={{ fontSize: '0.73rem', fontWeight: 800, color: '#4c1d95', display: 'block', marginBottom: '0.2rem' }}>
+                      デモ日付（カレンダー記載）
+                    </label>
+                    <input
+                      type="date"
+                      className="mock-input"
+                      style={{ marginTop: 0, backgroundColor: '#ffffff', fontWeight: 700 }}
+                      value={demoDateState}
+                      onChange={e => setDemoDateState(e.target.value)}
+                    />
+                  </div>
+
+                  <div>
+                    <label style={{ fontSize: '0.73rem', fontWeight: 800, color: '#4c1d95', display: 'block', marginBottom: '0.2rem' }}>
+                      デモ時間（記入可）
+                    </label>
+                    <input
+                      type="time"
+                      step={300}
+                      className="mock-input"
+                      style={{ marginTop: 0, backgroundColor: '#ffffff', fontWeight: 700 }}
+                      value={demoTimeState}
+                      onChange={e => setDemoTimeState(e.target.value)}
+                    />
+                  </div>
+                </div>
+
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', flexWrap: 'wrap' }}>
+                    <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#5b21b6' }}>よく使う時間:</span>
+                    {['10:00', '13:00', '13:30', '14:00', '15:00', '17:00', '18:30'].map(tOpt => (
+                      <button
+                        key={tOpt}
+                        type="button"
+                        onClick={() => setDemoTimeState(tOpt)}
+                        style={{
+                          padding: '0.18rem 0.48rem',
+                          borderRadius: '0.3rem',
+                          border: demoTimeState === tOpt ? '1px solid #6d28d9' : '1px solid #ddd6fe',
+                          backgroundColor: demoTimeState === tOpt ? '#6d28d9' : '#ffffff',
+                          color: demoTimeState === tOpt ? '#ffffff' : '#5b21b6',
+                          fontSize: '0.72rem',
+                          fontWeight: 800,
+                          cursor: 'pointer'
+                        }}
+                      >
+                        {tOpt}
+                      </button>
+                    ))}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!demoDateState) {
+                        setDemoSaveMsg('⚠️ デモ日付を選択してください。');
+                        return;
+                      }
+                      const trimmedTime = demoTimeState.trim();
+                      const dateTimeLabel = trimmedTime ? `${demoDateState} ${trimmedTime}` : demoDateState;
+                      const currentStage = normalizeProgressStage(project);
+                      const nextStatus =
+                        currentStage === '問合せ' || currentStage === '初動' ? 'デモ' : project.status;
+                      let nextMemo = project.memo || '';
+                      const tagStr = `面談日: ${dateTimeLabel}(${demoTypeState})`;
+                      if (nextMemo.includes('面談日:')) {
+                        nextMemo = nextMemo.replace(/面談日:\s*[^|]+/, `${tagStr} `);
+                      } else {
+                        nextMemo = `${nextMemo} | ${tagStr}`;
+                      }
+                      const demoAct: Activity = {
+                        id: `${Date.now()}-demo`,
+                        projectId: project.id,
+                        date: demoDateState,
+                        type: `${demoTypeState} (+5p)`,
+                        content: `【${demoTypeState}】予定日時: ${dateTimeLabel} を設定しました`,
+                        points: 0
+                      };
+                      onUpdateProject?.(project.id, {
+                        demoType: demoTypeState,
+                        demoDate: demoDateState,
+                        demoTime: trimmedTime || undefined,
+                        status: nextStatus,
+                        memo: nextMemo.trim(),
+                        activities: [demoAct, ...(project.activities || [])]
+                      });
+                      upsertProjectNextAction(project.id, {
+                        title: `【${demoTypeState}】${dateTimeLabel} 実施・見積提案`,
+                        deadline: demoDateState,
+                        priority: '高',
+                        memo: `🗓️ デモ予定日時: ${dateTimeLabel}（${demoTypeState}）。レセコン連携構成図と概算見積書を準備して臨む。`
+                      });
+                      setDemoSaveMsg(`✅ ${dateTimeLabel} でカレンダー・次にやることに保存しました！`);
+                    }}
+                    style={{
+                      padding: '0.42rem 0.9rem',
+                      borderRadius: '0.45rem',
+                      border: 'none',
+                      backgroundColor: '#7c3aed',
+                      color: '#ffffff',
+                      fontSize: '0.78rem',
+                      fontWeight: 800,
+                      cursor: 'pointer',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '0.3rem'
+                    }}
+                  >
+                    <Calendar size={14} /> 📅 デモ日時を保存（カレンダー・次にやることに記載）
+                  </button>
+                </div>
+
+                {demoSaveMsg && (
+                  <div style={{ marginTop: '0.45rem', fontSize: '0.76rem', fontWeight: 800, color: demoSaveMsg.startsWith('⚠️') ? '#b91c1c' : '#047857' }}>
+                    {demoSaveMsg}
+                  </div>
+                )}
               </div>
 
               {/* ホームページURL（AI自動解析＆自動保存） */}
@@ -2764,6 +2936,56 @@ ${(project.activities || []).map(a => {
                         <strong style={{ fontSize: '0.9rem', color: '#0f766e' }}>
                           🤝 補助金枠（最大4/5補助）＆ コンサルタント（KIZASHI）申請 3 STEP（PDF P.6〜7）
                         </strong>
+                      </div>
+
+                      {/* デジタル化・AI導入補助金 公募回（1次〜8次）選択 */}
+                      <div
+                        style={{
+                          marginBottom: '0.85rem',
+                          padding: '0.65rem 0.8rem',
+                          borderRadius: '0.55rem',
+                          backgroundColor: '#f0fdfa',
+                          border: '1px solid #99f6e4',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: '0.4rem'
+                        }}
+                      >
+                        <div style={{ fontSize: '0.76rem', fontWeight: 900, color: '#0f766e' }}>
+                          🏛️ デジタル化・AI導入補助金 申請回（1次〜8次）:
+                        </div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
+                          {[
+                            { id: '', label: '未設定' },
+                            ...SUBSIDY_ROUNDS.map(r => ({ id: r, label: r }))
+                          ].map(rOpt => {
+                            const active = (pm.subsidyRound || '') === rOpt.id;
+                            return (
+                              <button
+                                key={rOpt.label}
+                                type="button"
+                                onClick={() =>
+                                  savePrep(
+                                    { subsidyRound: rOpt.id as any },
+                                    `✅ デジタル化・AI導入補助金の申請回を「${rOpt.label}」に設定しました`
+                                  )
+                                }
+                                style={{
+                                  padding: '0.26rem 0.68rem',
+                                  borderRadius: '999px',
+                                  border: active ? '2px solid #0e7490' : '1px solid #5eead4',
+                                  backgroundColor: active ? '#0e7490' : '#ffffff',
+                                  color: active ? '#ffffff' : '#0f766e',
+                                  fontSize: '0.74rem',
+                                  fontWeight: 800,
+                                  cursor: 'pointer'
+                                }}
+                              >
+                                {rOpt.label}
+                              </button>
+                            );
+                          })}
+                        </div>
                       </div>
 
                       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '0.6rem', marginBottom: '0.85rem' }}>
