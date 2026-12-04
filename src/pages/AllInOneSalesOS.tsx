@@ -4557,6 +4557,12 @@ ${isNewOpen ? '【新規ご開業向けの特別サポート】\nご開業前の
                       </div>
                     </div>
 
+                    {isDemoOutcome && (
+                      <div style={{ fontSize: '0.73rem', fontWeight: 700, color: '#991b1b', backgroundColor: '#fef2f2', border: '1px solid #fca5a5', borderRadius: '0.4rem', padding: '0.35rem 0.6rem' }}>
+                        ⚠️ デモ延期・キャンセル時は放置せず、速やかに<strong>事務（澤野さん）・関連会社</strong>へ報連相してください。
+                      </div>
+                    )}
+
                     {isKzOutcome && (
                       <div style={{ display: 'flex', alignItems: 'center', gap: '0.38rem', flexWrap: 'wrap', paddingTop: '0.25rem', borderTop: '1px dashed #a5f3fc' }}>
                         <span style={{ fontSize: '0.76rem', fontWeight: 900, color: '#0e7490' }}>

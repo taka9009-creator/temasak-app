@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   SALES_PROGRESS_FLOW,
   CASHLESS_PAYMENT_CATEGORIES,
@@ -161,6 +162,7 @@ export default function ProjectDetailsPanel({
   const [promptSavedToast, setPromptSavedToast] = useState<string | null>(null);
   const { masterData } = useMasterData();
   const { deleteProject, upsertProjectNextAction } = useProjects();
+  const navigate = useNavigate();
 
   // 「これまでの活動」の修正・削除・新規追加用 state
   const [editingActivityId, setEditingActivityId] = useState<string | null>(null);
@@ -1333,6 +1335,22 @@ ${(project.activities || []).map(a => {
                     {demoSaveMsg}
                   </div>
                 )}
+
+                <div
+                  style={{
+                    marginTop: '0.55rem',
+                    padding: '0.42rem 0.65rem',
+                    borderRadius: '0.4rem',
+                    backgroundColor: '#fef2f2',
+                    border: '1px solid #fca5a5',
+                    fontSize: '0.73rem',
+                    fontWeight: 700,
+                    color: '#991b1b'
+                  }}
+                >
+                  ⚠️ <strong>デモ延期・キャンセル時の報連相ルール：</strong>
+                  オンライン・訪問・来社デモの延期／キャンセル発生時は放置せず、速やかに<strong>事務（澤野さん）・関連会社</strong>へ情報共有してください。
+                </div>
               </div>
 
               {/* ホームページURL（AI自動解析＆自動保存） */}
@@ -2111,8 +2129,10 @@ ${(project.activities || []).map(a => {
                         </div>
                         <div style={{ fontSize: '0.74rem', color: '#334155', lineHeight: 1.5 }}>
                           <div>・レセコン: <strong>{pm.receiptComputer || project.reservationSystem || '未入力'}</strong></div>
-                          <div>・現調日: <strong>{project.surveyDate || '未定'}</strong></div>
-                          <div>・設置予定日: <strong>{project.installationDate || '未定'}</strong></div>
+                          <div>・現調日: <strong>{project.surveyDate || '未定'}</strong> ／ ②設置: <strong>{project.installationDate || '未定'}</strong></div>
+                          <div>
+                            ・①荷着: <strong>{pm.deliveryDate || '未定'}</strong> ／ ③説明: <strong>{pm.staffTrainingDate || '未定'}</strong> ／ ④本番: <strong>{pm.goLiveDate || '未定'}</strong>
+                          </div>
                         </div>
                       </div>
                     </div>
@@ -2845,10 +2865,10 @@ ${(project.activities || []).map(a => {
                           }}
                         >
                           <div style={{ fontSize: '0.82rem', fontWeight: 900, color: pm.docTaxCert ? '#065f46' : '#c2410c' }}>
-                            {pm.docTaxCert ? '☑ ' : '☐ '}【書類 ①】前年度の納税証明書
+                            {pm.docTaxCert ? '☑ ' : '☐ '}【書類 ①】前年度の納税証明書（その1）
                           </div>
                           <div style={{ fontSize: '0.72rem', color: '#475569', marginTop: '0.2rem' }}>
-                            所轄の税務署等で発行される前年度分の納税証明書をご用意ください。
+                            所轄の税務署等で発行される「納税証明書その1」をご用意ください。
                           </div>
                         </div>
 
@@ -2885,7 +2905,7 @@ ${(project.activities || []).map(a => {
                           }}
                         >
                           <div style={{ fontSize: '0.82rem', fontWeight: 900, color: isIndividual ? '#64748b' : pm.docRegistryCert ? '#065f46' : '#c2410c' }}>
-                            {isIndividual ? 'ー 【書類 ③】個人事業主のため不要' : `${pm.docRegistryCert ? '☑ ' : '☐ '}【書類 ③】登記事項全部証明書（法人のみ）`}
+                            {isIndividual ? 'ー 【書類 ③】個人事業主のため不要' : `${pm.docRegistryCert ? '☑ ' : '☐ '}【書類 ③】履歴事項（登記事項）全部証明書（法人のみ）`}
                           </div>
                           <div style={{ fontSize: '0.72rem', color: '#475569', marginTop: '0.2rem' }}>
                             医療法人等の法人様のみ必要となります（個人事業主の医院様は不要です）。
@@ -2925,6 +2945,29 @@ ${(project.activities || []).map(a => {
                                 </button>
                               );
                             })}
+                          </div>
+                        </div>
+
+                        <div
+                          onClick={() =>
+                            savePrep(
+                              { securityActionDone: !pm.securityActionDone },
+                              '✅ セキュリティアクション自己宣言の状況を更新しました'
+                            )
+                          }
+                          style={{
+                            padding: '0.75rem 0.85rem',
+                            borderRadius: '0.55rem',
+                            border: pm.securityActionDone ? '2px solid #059669' : '1px solid #93c5fd',
+                            backgroundColor: pm.securityActionDone ? '#ecfdf5' : '#ffffff',
+                            cursor: 'pointer'
+                          }}
+                        >
+                          <div style={{ fontSize: '0.82rem', fontWeight: 900, color: pm.securityActionDone ? '#065f46' : '#1d4ed8' }}>
+                            {pm.securityActionDone ? '☑ ' : '☐ '}【必須アクション ②】セキュリティアクション自己宣言
+                          </div>
+                          <div style={{ fontSize: '0.72rem', color: '#475569', marginTop: '0.2rem' }}>
+                            KIZASHI正式送客の必須前提条件です（GbizIDプライムと合わせて初期段階で案内・確認）。
                           </div>
                         </div>
                       </div>
@@ -3080,6 +3123,60 @@ ${(project.activities || []).map(a => {
                           );
                         })}
                       </div>
+
+                      {/* 📤 KIZASHI送客・事務共有チェック（入門ハンドブック Phase 2 準拠） */}
+                      <div
+                        style={{
+                          marginTop: '0.85rem',
+                          padding: '0.75rem 0.9rem',
+                          borderRadius: '0.55rem',
+                          backgroundColor: '#f8fafc',
+                          border: '1px solid #cbd5e1',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: '0.45rem'
+                        }}
+                      >
+                        <div style={{ fontSize: '0.78rem', fontWeight: 900, color: '#0e7490' }}>
+                          📤 KIZASHI送客・事務共有ルート（同意書受領後 ➔ 楽々販売CRG見積 ➔ Kintone／Slack）
+                        </div>
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '0.45rem' }}>
+                          {[
+                            {
+                              key: 'kizashiConsentPdfSent' as const,
+                              label: 'KIZASHI同意書 PDF ➔ 事務（澤野さん）メール送付済'
+                            },
+                            {
+                              key: 'kizashiConsentOriginalMailed' as const,
+                              label: 'KIZASHI同意書 紙原本 ➔ 岡山本社へ郵送済'
+                            },
+                            {
+                              key: 'kintoneUploaded' as const,
+                              label: '楽々販売(CRG見積)＋シミュレーションシート ➔ Kintone入力＆Slack共有済'
+                            }
+                          ].map(chk => {
+                            const done = !!pm[chk.key];
+                            return (
+                              <div
+                                key={chk.key}
+                                onClick={() => savePrep({ [chk.key]: !done }, `✅ ${chk.label} を更新しました`)}
+                                style={{
+                                  padding: '0.48rem 0.65rem',
+                                  borderRadius: '0.45rem',
+                                  border: done ? '1.5px solid #059669' : '1px solid #cbd5e1',
+                                  backgroundColor: done ? '#ecfdf5' : '#ffffff',
+                                  color: done ? '#065f46' : '#334155',
+                                  fontSize: '0.73rem',
+                                  fontWeight: 800,
+                                  cursor: 'pointer'
+                                }}
+                              >
+                                {done ? '☑ ' : '☐ '}{chk.label}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
                     </div>
 
                     {/* PDF Page 10: お支払いは補助金活用時「交付決定時＋設置完了時」、通常導入時は「設置完了時等」 */}
@@ -3176,6 +3273,152 @@ ${(project.activities || []).map(a => {
                         </div>
                       </div>
                     </div>
+
+                    {/* 新規ユーザー運用ルール（2024/4/1以降の納品案件・KBM本部 紙原本提出管理） */}
+                    {(() => {
+                      const kbmPattern = pm.kbmDocPattern || 'pre_survey';
+                      const isPreSurvey = kbmPattern === 'pre_survey';
+                      return (
+                        <div className="card" style={{ padding: '1rem', border: '1.5px solid #94a3b8', backgroundColor: '#ffffff' }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.6rem', flexWrap: 'wrap', gap: '0.5rem' }}>
+                            <strong style={{ fontSize: '0.9rem', color: '#0f172a' }}>
+                              📮 新規ユーザー運用ルール（2024/4/1〜 KBM本部 紙原本提出管理）
+                            </strong>
+                            <button
+                              type="button"
+                              onClick={() => navigate('/guide?tab=handbook')}
+                              style={{
+                                padding: '0.24rem 0.65rem',
+                                borderRadius: '0.4rem',
+                                border: '1px solid #0284c7',
+                                backgroundColor: '#f0f9ff',
+                                color: '#0369a1',
+                                fontSize: '0.73rem',
+                                fontWeight: 800,
+                                cursor: 'pointer',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '0.25rem'
+                              }}
+                            >
+                              📘 ハンドブックで書類ルール確認 ➔
+                            </button>
+                          </div>
+
+                          <div style={{ fontSize: '0.74rem', color: '#475569', marginBottom: '0.6rem' }}>
+                            旧「守秘義務に関する誓約書」は「利用規約」に統合されました。案件状態（現調前／現調済）に応じてKBM本部へ郵送する紙原本の点数が異なります。
+                          </div>
+
+                          <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap', marginBottom: '0.7rem' }}>
+                            <button
+                              type="button"
+                              onClick={() => savePrep({ kbmDocPattern: 'pre_survey' }, '✅ 【現調前案件（受注時：紙原本3点）】に切り替えました')}
+                              style={{
+                                flex: '1 1 210px',
+                                padding: '0.4rem 0.7rem',
+                                borderRadius: '0.45rem',
+                                border: isPreSurvey ? '2px solid #ea580c' : '1px solid #cbd5e1',
+                                backgroundColor: isPreSurvey ? '#fff7ed' : '#f8fafc',
+                                color: isPreSurvey ? '#c2410c' : '#475569',
+                                fontSize: '0.76rem',
+                                fontWeight: 900,
+                                cursor: 'pointer'
+                              }}
+                            >
+                              📦 現調前案件（受注時：紙原本 3点郵送）
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => savePrep({ kbmDocPattern: 'post_survey' }, '✅ 【現調済案件（納品時：紙原本1点）】に切り替えました')}
+                              style={{
+                                flex: '1 1 210px',
+                                padding: '0.4rem 0.7rem',
+                                borderRadius: '0.45rem',
+                                border: !isPreSurvey ? '2px solid #059669' : '1px solid #cbd5e1',
+                                backgroundColor: !isPreSurvey ? '#ecfdf5' : '#f8fafc',
+                                color: !isPreSurvey ? '#065f46' : '#475569',
+                                fontSize: '0.76rem',
+                                fontWeight: 900,
+                                cursor: 'pointer'
+                              }}
+                            >
+                              🚚 現調済案件（納品時：紙原本 1点郵送）
+                            </button>
+                          </div>
+
+                          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '0.5rem' }}>
+                            {isPreSurvey && (
+                              <div
+                                onClick={() => savePrep({ kbmDocOrderMailed: !pm.kbmDocOrderMailed }, '✅ 申込書兼注文書（原本）の郵送状況を更新しました')}
+                                style={{
+                                  padding: '0.55rem 0.7rem',
+                                  borderRadius: '0.45rem',
+                                  border: pm.kbmDocOrderMailed ? '1.5px solid #059669' : '1px solid #fdba74',
+                                  backgroundColor: pm.kbmDocOrderMailed ? '#ecfdf5' : '#fff7ed',
+                                  fontSize: '0.74rem',
+                                  fontWeight: 800,
+                                  color: pm.kbmDocOrderMailed ? '#065f46' : '#9a3412',
+                                  cursor: 'pointer'
+                                }}
+                              >
+                                {pm.kbmDocOrderMailed ? '☑ ' : '☐ '}① 申込書兼注文書（紙原本 ➔ KBM本部・澤野さん/関連会社）
+                              </div>
+                            )}
+
+                            <div
+                              onClick={() => savePrep({ kbmDocConsentMailed: !pm.kbmDocConsentMailed }, '✅ 重要事項確認同意書（原本）の郵送状況を更新しました')}
+                              style={{
+                                padding: '0.55rem 0.7rem',
+                                borderRadius: '0.45rem',
+                                border: pm.kbmDocConsentMailed ? '1.5px solid #059669' : '1px solid #fdba74',
+                                backgroundColor: pm.kbmDocConsentMailed ? '#ecfdf5' : '#fff7ed',
+                                fontSize: '0.74rem',
+                                fontWeight: 800,
+                                color: pm.kbmDocConsentMailed ? '#065f46' : '#9a3412',
+                                cursor: 'pointer'
+                              }}
+                            >
+                              {pm.kbmDocConsentMailed ? '☑ ' : '☐ '}
+                              {isPreSurvey ? '② ' : '① '}重要事項確認同意書（紙原本 ➔ KBM本部郵送必須）
+                            </div>
+
+                            {isPreSurvey && (
+                              <div
+                                onClick={() => savePrep({ kbmDocBankMailed: !pm.kbmDocBankMailed }, '✅ 口座振替依頼書（原本）の郵送状況を更新しました')}
+                                style={{
+                                  padding: '0.55rem 0.7rem',
+                                  borderRadius: '0.45rem',
+                                  border: pm.kbmDocBankMailed ? '1.5px solid #059669' : '1px solid #fdba74',
+                                  backgroundColor: pm.kbmDocBankMailed ? '#ecfdf5' : '#fff7ed',
+                                  fontSize: '0.74rem',
+                                  fontWeight: 800,
+                                  color: pm.kbmDocBankMailed ? '#065f46' : '#9a3412',
+                                  cursor: 'pointer'
+                                }}
+                              >
+                                {pm.kbmDocBankMailed ? '☑ ' : '☐ '}③ 口座振替依頼書（紙原本 ➔ KBM本部・澤野さん）
+                              </div>
+                            )}
+
+                            <div
+                              onClick={() => savePrep({ kbmTermsProvided: !pm.kbmTermsProvided }, '✅ 利用規約（守秘義務誓約統合版）の提供状況を更新しました')}
+                              style={{
+                                padding: '0.55rem 0.7rem',
+                                borderRadius: '0.45rem',
+                                border: pm.kbmTermsProvided ? '1.5px solid #059669' : '1px solid #cbd5e1',
+                                backgroundColor: pm.kbmTermsProvided ? '#ecfdf5' : '#f8fafc',
+                                fontSize: '0.74rem',
+                                fontWeight: 800,
+                                color: pm.kbmTermsProvided ? '#065f46' : '#334155',
+                                cursor: 'pointer'
+                              }}
+                            >
+                              {pm.kbmTermsProvided ? '☑ ' : '☐ '}利用規約（守秘義務誓約統合版）顧客提供・説明済
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })()}
                   </>
                 );
               })()}
@@ -3542,6 +3785,27 @@ ${(project.activities || []).map(a => {
                       </span>
                     ))
                   )}
+                </div>
+              </div>
+
+              {/* ハンドブック準拠：事務共有ルート＆料金早見メモ */}
+              <div
+                style={{
+                  marginTop: '0.75rem',
+                  padding: '0.7rem 0.9rem',
+                  borderRadius: '0.55rem',
+                  backgroundColor: '#f0f9ff',
+                  border: '1px solid #bae6fd',
+                  fontSize: '0.75rem',
+                  color: '#0c4a6e',
+                  lineHeight: 1.55
+                }}
+              >
+                <div>
+                  <strong>📨 事務共有ルール：</strong>「ジャックスのキャッシュレス導入希望シート」は作成後にPDF化し、<strong>事務担当（澤野さん）へメール送付</strong>してください。
+                </div>
+                <div>
+                  <strong>💳 月額・決済手数料早見（P400端末）：</strong>月額 クレジット600円 ／ 電子マネー300円 ／ QR決済100円 ｜ 手数料 VISA/Master 1.4% ／ JCB 1.4% ／ 電子マネー 3.24% ／ QR決済 2.0%
                 </div>
               </div>
 
@@ -4258,6 +4522,64 @@ ${(project.activities || []).map(a => {
                           <option value="要増設工事（電源・LAN手配中）">要増設工事（電源・LAN手配中）</option>
                           <option value="増設工事完了">増設工事完了</option>
                         </select>
+                      </div>
+                    </div>
+
+                    {/* 入門ハンドブック Phase 4：4つの重要導入日程（荷着・設置・スタッフ説明・本番稼働） */}
+                    <div className="card" style={{ padding: '1rem', border: '1.5px solid #93c5fd', backgroundColor: '#f0f9ff' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.6rem', flexWrap: 'wrap', gap: '0.4rem' }}>
+                        <strong style={{ fontSize: '0.88rem', color: '#1e3a8a' }}>
+                          🗓️ 4つの重要導入日程（荷着 ➔ 設置 ➔ スタッフ説明 ➔ 本番稼働｜カレンダー自動連動）
+                        </strong>
+                        <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#0369a1' }}>
+                          顧客・施工・配送・社内担当と調整して確定
+                        </span>
+                      </div>
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(195px, 1fr))', gap: '0.65rem' }}>
+                        <div>
+                          <label style={{ fontSize: '0.75rem', fontWeight: 800, color: '#b45309' }}>① 📦 荷着日（納品・搬入日）:</label>
+                          <input
+                            type="date"
+                            className="mock-input"
+                            style={{ backgroundColor: '#ffffff' }}
+                            defaultValue={pm.deliveryDate || ''}
+                            onBlur={e => saveSurvey({ deliveryDate: e.target.value }, '✅ ① 荷着日を保存しました（カレンダーに連動）')}
+                          />
+                        </div>
+                        <div>
+                          <label style={{ fontSize: '0.75rem', fontWeight: 800, color: '#047857' }}>② 🚚 導入設置日（設置工事）:</label>
+                          <input
+                            type="date"
+                            className="mock-input"
+                            style={{ backgroundColor: '#ffffff' }}
+                            value={project.installationDate || ''}
+                            onChange={e => onUpdateProject?.(project.id, { installationDate: e.target.value })}
+                            onBlur={() => {
+                              setCashlessSaveMsg('✅ ② 導入設置日を保存しました（カレンダーに連動）');
+                              setTimeout(() => setCashlessSaveMsg(null), 2500);
+                            }}
+                          />
+                        </div>
+                        <div>
+                          <label style={{ fontSize: '0.75rem', fontWeight: 800, color: '#0e7490' }}>③ 👩‍⚕️ スタッフ様説明日:</label>
+                          <input
+                            type="date"
+                            className="mock-input"
+                            style={{ backgroundColor: '#ffffff' }}
+                            defaultValue={pm.staffTrainingDate || ''}
+                            onBlur={e => saveSurvey({ staffTrainingDate: e.target.value }, '✅ ③ スタッフ様説明日を保存しました（カレンダーに連動）')}
+                          />
+                        </div>
+                        <div>
+                          <label style={{ fontSize: '0.75rem', fontWeight: 800, color: '#be123c' }}>④ 🚀 本番稼働日（運用開始）:</label>
+                          <input
+                            type="date"
+                            className="mock-input"
+                            style={{ backgroundColor: '#ffffff' }}
+                            defaultValue={pm.goLiveDate || ''}
+                            onBlur={e => saveSurvey({ goLiveDate: e.target.value }, '✅ ④ 本番稼働日を保存しました（カレンダーに連動）')}
+                          />
+                        </div>
                       </div>
                     </div>
 

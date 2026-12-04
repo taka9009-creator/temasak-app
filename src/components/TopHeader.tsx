@@ -109,7 +109,7 @@ export default function TopHeader({ onMenuClick }: TopHeaderProps) {
           transition: 'all 0.2s ease',
           whiteSpace: 'nowrap'
         }}
-        title="操作ガイドと「全体の流れ（1枚図）」を開く"
+        title="操作ガイド・全体図 ＆ 入門ハンドブックを開く"
       >
         <BookOpen size={16} color="#0e7490" />
         <span className="guide-label-desktop">📖 操作ガイド・全体図</span>

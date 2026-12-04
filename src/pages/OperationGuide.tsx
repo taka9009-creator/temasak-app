@@ -1,5 +1,6 @@
 import React from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import HandbookGuideSection from '../components/HandbookGuideSection';
 import {
   BookOpen,
   Printer,
@@ -30,6 +31,13 @@ import {
 
 export default function OperationGuide() {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const activeTab: 'guide' | 'handbook' =
+    searchParams.get('tab') === 'handbook' ? 'handbook' : 'guide';
+
+  const switchTab = (tab: 'guide' | 'handbook') => {
+    setSearchParams(tab === 'handbook' ? { tab: 'handbook' } : {});
+  };
 
   const handlePrint = () => {
     window.print();
@@ -96,10 +104,10 @@ export default function OperationGuide() {
           </div>
           <div>
             <h1 style={{ margin: 0, fontSize: '1.42rem', fontWeight: 900, letterSpacing: '-0.02em' }}>
-              📖 操作ガイド ＆ 全体の流れ（1枚統合図・最新版）
+              📖 操作ガイド・全体図 ＆ 入門ハンドブック
             </h1>
             <p style={{ margin: '0.25rem 0 0 0', fontSize: '0.84rem', color: '#cbd5e1', fontWeight: 600 }}>
-              毎朝の「今日のToDo」＆通知 ⇔ 司令室（5枠・8段階フロー） ⇔ デモ日時・カレンダー連動 ⇔ 2ルート受注（通常導入／デジタル化AI補助金 1〜8次） ➔ 導入4フェーズ・設置完了まで1枚で把握
+              ① アプリ操作ガイド＆全体流れ（1枚図）と ② 商談成立〜本番稼働 入門ハンドブック（3機種価格・6ツール・書類ルール・11項目チェック）をワンクリック切替
             </p>
           </div>
         </div>
@@ -184,6 +192,61 @@ export default function OperationGuide() {
         </div>
       </div>
 
+      {/* 2タブ切替バー */}
+      <div
+        className="no-print-btn"
+        style={{
+          display: 'flex',
+          gap: '0.5rem',
+          backgroundColor: '#e2e8f0',
+          padding: '0.35rem',
+          borderRadius: '0.75rem',
+          border: '1px solid #cbd5e1',
+          flexWrap: 'wrap'
+        }}
+      >
+        <button
+          type="button"
+          onClick={() => switchTab('guide')}
+          style={{
+            flex: '1 1 260px',
+            padding: '0.6rem 1rem',
+            borderRadius: '0.55rem',
+            border: 'none',
+            backgroundColor: activeTab === 'guide' ? '#ffffff' : 'transparent',
+            color: activeTab === 'guide' ? '#1e40af' : '#475569',
+            fontSize: '0.88rem',
+            fontWeight: 900,
+            cursor: 'pointer',
+            boxShadow: activeTab === 'guide' ? '0 2px 6px rgba(15, 23, 42, 0.1)' : 'none'
+          }}
+        >
+          🗺️ 操作ガイド ＆ 全体の流れ（1枚統合図）
+        </button>
+        <button
+          type="button"
+          onClick={() => switchTab('handbook')}
+          style={{
+            flex: '1 1 260px',
+            padding: '0.6rem 1rem',
+            borderRadius: '0.55rem',
+            border: 'none',
+            backgroundColor: activeTab === 'handbook' ? '#ffffff' : 'transparent',
+            color: activeTab === 'handbook' ? '#0e7490' : '#475569',
+            fontSize: '0.88rem',
+            fontWeight: 900,
+            cursor: 'pointer',
+            boxShadow: activeTab === 'handbook' ? '0 2px 6px rgba(15, 23, 42, 0.1)' : 'none'
+          }}
+        >
+          📘 入門ハンドブック（業務フロー・製品価格・書類ルール・11項目チェック）
+        </button>
+      </div>
+
+      {activeTab === 'handbook' ? (
+        <HandbookGuideSection />
+      ) : (
+        <>
       {/* ========================================================================
           セクション1：1枚の図でわかる「全体の流れ」統合ビジュアル図解
          ======================================================================== */}
@@ -991,6 +1054,8 @@ export default function OperationGuide() {
           </div>
         </div>
       </div>
+        </>
+      )}
 
       {/* フッター確認ボックス */}
       <div

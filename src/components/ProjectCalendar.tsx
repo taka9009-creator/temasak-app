@@ -93,11 +93,11 @@ export default function ProjectCalendar({ projects, onProjectClick }: Props) {
     [projects]
   );
 
-  // 表示月のイベント一覧（デモ日時・現調・設置工事を時系列整理）
+  // 表示月のイベント一覧（デモ日時・現調・荷着・設置・スタッフ説明・本番稼働を時系列整理）
   const monthScheduleItems = useMemo(() => {
     const items: {
       id: string;
-      kind: 'demo' | 'survey' | 'install';
+      kind: 'demo' | 'survey' | 'delivery' | 'install' | 'training' | 'golive';
       date: string;
       time?: string;
       label: string;
@@ -106,6 +106,7 @@ export default function ProjectCalendar({ projects, onProjectClick }: Props) {
 
     activeProjects.forEach(p => {
       const demo = extractProjectDemoInfo(p);
+      const pm = p.pipelineMap || {};
       if (
         (eventFilter === 'all' || eventFilter === 'demo') &&
         demo?.date?.startsWith(monthPrefix)
@@ -133,13 +134,49 @@ export default function ProjectCalendar({ projects, onProjectClick }: Props) {
       }
       if (
         (eventFilter === 'all' || eventFilter === 'install_survey') &&
+        pm.deliveryDate?.startsWith(monthPrefix)
+      ) {
+        items.push({
+          id: `delivery-${p.id}`,
+          kind: 'delivery',
+          date: pm.deliveryDate,
+          label: '① 荷着日',
+          project: p
+        });
+      }
+      if (
+        (eventFilter === 'all' || eventFilter === 'install_survey') &&
         p.installationDate?.startsWith(monthPrefix)
       ) {
         items.push({
           id: `install-${p.id}`,
           kind: 'install',
           date: p.installationDate,
-          label: '設置工事',
+          label: '② 設置工事',
+          project: p
+        });
+      }
+      if (
+        (eventFilter === 'all' || eventFilter === 'install_survey') &&
+        pm.staffTrainingDate?.startsWith(monthPrefix)
+      ) {
+        items.push({
+          id: `training-${p.id}`,
+          kind: 'training',
+          date: pm.staffTrainingDate,
+          label: '③ スタッフ説明',
+          project: p
+        });
+      }
+      if (
+        (eventFilter === 'all' || eventFilter === 'install_survey') &&
+        pm.goLiveDate?.startsWith(monthPrefix)
+      ) {
+        items.push({
+          id: `golive-${p.id}`,
+          kind: 'golive',
+          date: pm.goLiveDate,
+          label: '④ 本番稼働',
           project: p
         });
       }
@@ -278,18 +315,30 @@ export default function ProjectCalendar({ projects, onProjectClick }: Props) {
             </div>
 
             {/* 凡例 */}
-            <div style={{ display: 'flex', gap: '0.85rem', alignItems: 'center' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                <div style={{ width: '12px', height: '12px', backgroundColor: '#7c3aed', borderRadius: '2px' }} />
-                <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#5b21b6' }}>デモ・面談</span>
+            <div style={{ display: 'flex', gap: '0.65rem', alignItems: 'center', flexWrap: 'wrap' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
+                <div style={{ width: '11px', height: '11px', backgroundColor: '#7c3aed', borderRadius: '2px' }} />
+                <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#5b21b6' }}>デモ・面談</span>
               </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                <div style={{ width: '12px', height: '12px', backgroundColor: '#3b82f6', borderRadius: '2px' }} />
-                <span style={{ fontSize: '0.75rem', fontWeight: 600 }}>現地調査</span>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
+                <div style={{ width: '11px', height: '11px', backgroundColor: '#3b82f6', borderRadius: '2px' }} />
+                <span style={{ fontSize: '0.72rem', fontWeight: 600 }}>現調</span>
               </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                <div style={{ width: '12px', height: '12px', backgroundColor: '#10b981', borderRadius: '2px' }} />
-                <span style={{ fontSize: '0.75rem', fontWeight: 600 }}>設置工事</span>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
+                <div style={{ width: '11px', height: '11px', backgroundColor: '#d97706', borderRadius: '2px' }} />
+                <span style={{ fontSize: '0.72rem', fontWeight: 600 }}>①荷着</span>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
+                <div style={{ width: '11px', height: '11px', backgroundColor: '#10b981', borderRadius: '2px' }} />
+                <span style={{ fontSize: '0.72rem', fontWeight: 600 }}>②設置</span>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
+                <div style={{ width: '11px', height: '11px', backgroundColor: '#0891b2', borderRadius: '2px' }} />
+                <span style={{ fontSize: '0.72rem', fontWeight: 600 }}>③説明</span>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
+                <div style={{ width: '11px', height: '11px', backgroundColor: '#e11d48', borderRadius: '2px' }} />
+                <span style={{ fontSize: '0.72rem', fontWeight: 600 }}>④稼働</span>
               </div>
             </div>
           </div>
@@ -336,38 +385,63 @@ export default function ProjectCalendar({ projects, onProjectClick }: Props) {
                 eventFilter === 'all' || eventFilter === 'install_survey'
                   ? activeProjects.filter(p => p.surveyDate === dateStr)
                   : [];
+              const deliveries =
+                eventFilter === 'all' || eventFilter === 'install_survey'
+                  ? activeProjects.filter(p => p.pipelineMap?.deliveryDate === dateStr)
+                  : [];
               const installs =
                 eventFilter === 'all' || eventFilter === 'install_survey'
                   ? activeProjects.filter(p => p.installationDate === dateStr)
                   : [];
+              const trainings =
+                eventFilter === 'all' || eventFilter === 'install_survey'
+                  ? activeProjects.filter(p => p.pipelineMap?.staffTrainingDate === dateStr)
+                  : [];
+              const golives =
+                eventFilter === 'all' || eventFilter === 'install_survey'
+                  ? activeProjects.filter(p => p.pipelineMap?.goLiveDate === dateStr)
+                  : [];
 
-              const renderProject = (p: Project, type: 'survey' | 'install') => {
+              const renderProject = (
+                p: Project,
+                type: 'survey' | 'delivery' | 'install' | 'training' | 'golive'
+              ) => {
                 const pm = p.pipelineMap || {};
                 const hasCashless = !!(pm.creditStatus || pm.emoneyStatus || pm.qrStatus);
                 const colorDone = !!pm.bodyColor;
-                const isInstall = type === 'install';
+                const styleMap: Record<
+                  typeof type,
+                  { bg: string; accent: string; label: string; title: string }
+                > = {
+                  survey: { bg: '#eff6ff', accent: '#3b82f6', label: '調査', title: '現地調査' },
+                  delivery: { bg: '#fffbeb', accent: '#d97706', label: '📦荷着', title: '①荷着日' },
+                  install: { bg: '#ecfdf5', accent: '#10b981', label: '②設置', title: '②導入設置日' },
+                  training: { bg: '#ecfeff', accent: '#0891b2', label: '👩‍⚕️説明', title: '③スタッフ様説明日' },
+                  golive: { bg: '#fff1f2', accent: '#e11d48', label: '🚀稼働', title: '④本番稼働日' }
+                };
+                const st = styleMap[type];
 
                 return (
                   <div
                     key={`${type}-${p.id}`}
                     onClick={() => onProjectClick(p)}
                     style={{
-                      backgroundColor: isInstall ? '#ecfdf5' : '#eff6ff',
-                      borderLeft: `3px solid ${isInstall ? '#10b981' : '#3b82f6'}`,
+                      backgroundColor: st.bg,
+                      borderLeft: `3px solid ${st.accent}`,
                       padding: '0.25rem 0.45rem',
                       fontSize: '0.67rem',
                       borderRadius: '0 0.25rem 0.25rem 0',
                       cursor: 'pointer'
                     }}
-                    title={`【${isInstall ? '設置' : '調査'}】${p.clinicName}`}
+                    title={`【${st.title}】${p.clinicName}`}
                   >
                     <div style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                      <span style={{ fontWeight: 700, color: isInstall ? '#10b981' : '#3b82f6', marginRight: '0.25rem' }}>
-                        {isInstall ? '設置' : '調査'}
+                      <span style={{ fontWeight: 700, color: st.accent, marginRight: '0.25rem' }}>
+                        {st.label}
                       </span>
                       {p.clinicName}
                     </div>
-                    {p.isImplementationProject && (
+                    {p.isImplementationProject && (type === 'survey' || type === 'install') && (
                       <div style={{ display: 'flex', gap: '0.25rem', marginTop: '2px', fontSize: '9px' }}>
                         <span title="キャッシュレス">💳{hasCashless ? '✅' : '⏳'}</span>
                         <span title="カラー">🎨{colorDone ? '✅' : '⏳'}</span>
@@ -425,7 +499,10 @@ export default function ProjectCalendar({ projects, onProjectClick }: Props) {
                       </div>
                     ))}
                     {surveys.map(p => renderProject(p, 'survey'))}
+                    {deliveries.map(p => renderProject(p, 'delivery'))}
                     {installs.map(p => renderProject(p, 'install'))}
+                    {trainings.map(p => renderProject(p, 'training'))}
+                    {golives.map(p => renderProject(p, 'golive'))}
                   </div>
                 </div>
               );
@@ -462,6 +539,12 @@ export default function ProjectCalendar({ projects, onProjectClick }: Props) {
                   ? { bg: '#f5f3ff', bd: '#c4b5fd', color: '#6d28d9', icon: '💻' }
                   : item.kind === 'survey'
                   ? { bg: '#eff6ff', bd: '#bfdbfe', color: '#1d4ed8', icon: '🔌' }
+                  : item.kind === 'delivery'
+                  ? { bg: '#fffbeb', bd: '#fcd34d', color: '#b45309', icon: '📦' }
+                  : item.kind === 'training'
+                  ? { bg: '#ecfeff', bd: '#a5f3fc', color: '#0e7490', icon: '👩‍⚕️' }
+                  : item.kind === 'golive'
+                  ? { bg: '#fff1f2', bd: '#fda4af', color: '#be123c', icon: '🚀' }
                   : { bg: '#ecfdf5', bd: '#6ee7b7', color: '#047857', icon: '🚚' };
               return (
                 <div

@@ -169,17 +169,33 @@ export interface PipelineMap {
   applicationDeadline?: string; // 申請締切日（例：6/19）
   grantDecisionDate?: string; // 交付決定予定日・決定日（例：7/29）
 
-  // 事前準備：3つの公的書類 ＋ 1アカウント (PDF Page 7)
-  docTaxCert?: boolean; // 【書類①】前年度の納税証明書
+  // 事前準備：3つの公的書類 ＋ 2アカウント・手続き (PDF Page 7 & 入門ハンドブック Phase 2)
+  docTaxCert?: boolean; // 【書類①】前年度の納税証明書（その1）
   docTaxReturn?: boolean; // 【書類②】確定申告書（控え一式）
-  docRegistryCert?: boolean; // 【書類③】登記事項全部証明書（法人のみ・個人事業主は不要）
+  docRegistryCert?: boolean; // 【書類③】登記事項（履歴事項）全部証明書（法人のみ・個人事業主は不要）
   gbizIdPrimeStatus?: '未取得' | '申請中' | '取得済'; // 【アカウント①】GbizID（ジービズIDプライム）
+  securityActionDone?: boolean; // 【必須アクション②】セキュリティアクション自己宣言完了
 
-  // KIZASHI（kz）リード 3 STEP (PDF Page 7)
+  // KIZASHI（kz）リード 3 STEP ＆ 送客・事務共有ルール (PDF Page 7 & 入門ハンドブック)
   kzStep1ConsentSent?: boolean; // STEP 1: ②補助金同意書 署名捺印・スキャンメール送信（原本医院保管）
   kzStep2Contacted?: boolean; // STEP 2: コンサルタント（KIZASHI）からの連絡・スケジュール確認済
   kzStep3Applied?: boolean; // STEP 3: ⑤コンサルタントのリードによる補助金申請完了
   kzGrantAdopted?: boolean; // 補助金 交付決定（採択決定）済
+  kizashiConsentPdfSent?: boolean; // KIZASHI同意書 PDF ➔ 事務（澤野さん）へメール送付済
+  kizashiConsentOriginalMailed?: boolean; // KIZASHI同意書 紙原本 ➔ 岡山本社へ郵送済
+  kintoneUploaded?: boolean; // 楽々販売(CRG見積PDF)＋シミュレーションシートPDF ➔ Kintone入力＆Slack共有済
+
+  // 4つの重要導入日程 (入門ハンドブック Phase 4)
+  deliveryDate?: string; // ① 荷着日（自動精算機本体が現地に納品・搬入される日）
+  staffTrainingDate?: string; // ③ スタッフ様説明日（操作説明・デモを行う日）
+  goLiveDate?: string; // ④ 本番稼働日（実際の患者会計運用を開始する日）
+
+  // 新規ユーザー運用ルール（2024/4/1以降の納品案件・KBM本部提出）
+  kbmDocPattern?: 'pre_survey' | 'post_survey'; // 現調前案件（受注時：紙原本3点） vs 現調済案件（納品時：紙原本1点）
+  kbmDocOrderMailed?: boolean; // KBM本部郵送済：申込書兼注文書（原本）
+  kbmDocConsentMailed?: boolean; // KBM本部郵送済：重要事項確認同意書（原本）
+  kbmDocBankMailed?: boolean; // KBM本部郵送済：口座振替依頼書（原本）
+  kbmTermsProvided?: boolean; // 利用規約（守秘義務誓約統合版）顧客提供済
 
   // 2回のお支払い管理 (PDF Page 2 & Page 10)
   payment1KzFeeStatus?: '未請求' | '請求書発送済' | '支払完了'; // 1回目: ⑦KIZASHI報酬（交付決定時・本体設置前に支払必須）
